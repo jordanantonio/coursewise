@@ -1,0 +1,23 @@
+# Contributing to Coursewise
+
+Read the [code of conduct](CODE_OF_CONDUCT.md) and [roadmap](ROADMAP.md) before getting started. Search existing issues and discussions first. Use GitHub Discussions for questions and early ideas, and GitHub Issues for actionable proposals, bug reports, university requests, and data corrections. For vulnerabilities, follow the [security policy](SECURITY.md).
+
+## Ways to contribute
+
+- **Developers** can evaluate architecture options, model academic rules, and review technical proposals.
+- **Designers** can sketch student workflows and review keyboard access, screen reader support, and inclusive language.
+- **Students** can explain planning challenges, give feedback on designs, and report discrepancies with official sources.
+- **Academic data contributors** can identify official sources, document reuse permissions and calendar years, and help maintain university integrations.
+
+## Project principles
+
+Keep shared planning logic university-agnostic and document institution-specific rules in community-maintained integrations. Design accessible, inclusive workflows from the start. Record each academic source, its effective calendar year or term, and its reuse terms. Confirm permission before redistributing third-party data and flag unclear terms for review. Preserve historical requirements so plans can be checked against the rules that apply to each student. Protect student privacy by redacting personal information and using synthetic examples in public contributions. Discuss significant decisions in public issues or discussions and link the outcome from the relevant pull request.
+
+## Pull request workflow
+
+1. Discuss substantial changes in an issue before starting. Small, self-contained fixes can go straight to a pull request.
+2. Fork the repository, clone your fork, and create a branch from the latest upstream `main`.
+3. Name branches `type/short-description` in lowercase kebab case, such as `docs/clarify-data-sources` or `fix/prerequisite-display`.
+4. Make focused commits using [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Use `type(scope): summary` with an optional scope, for example `docs(data): explain calendar versions`.
+5. Verify your changes, push the branch to your fork, and open a pull request against upstream `main`. Link the related issue and describe what you checked.
+6. Address review feedback on the same branch. Keep unrelated edits in their own pull requests.
