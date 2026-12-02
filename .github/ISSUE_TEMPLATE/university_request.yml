@@ -1,0 +1,23 @@
+name: University request
+description: Suggest a university for future support.
+labels: [university-integration]
+body:
+  - type: input
+    id: institution
+    attributes:
+      label: University and campus
+      description: Include the country and campus if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Programs or planning needs
+      description: Describe what support would help and where to start.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Official sources
+      description: Link to relevant calendars, catalogs, or timetables and any known reuse terms.

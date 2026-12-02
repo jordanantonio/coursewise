@@ -1,0 +1,24 @@
+name: Academic data correction
+description: Report incorrect or outdated academic information.
+labels: [academic-data]
+body:
+  - type: input
+    id: record
+    attributes:
+      label: Affected record
+      description: Include the university, course code or program, and calendar year or term.
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: What should change?
+      description: Describe the discrepancy and proposed correction. Leave out personal information and student records.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Official source URL
+    validations:
+      required: true
