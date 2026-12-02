@@ -1,9 +1,28 @@
 # Security policy
 
-Coursewise is in early development and has no supported releases.
+## Supported versions
+
+Coursewise is in early development and has no stable releases.
 
 ## Reporting a vulnerability
 
-Keep vulnerability details out of public issues, pull requests, and discussions. Coursewise does not yet have a private reporting channel. For security issues in GitHub itself, use [GitHub’s security reporting guidance](https://docs.github.com/en/site-policy/security-policies/github-bug-bounty-program).
+GitHub's private vulnerability reporting is our preferred option. It's currently disabled for Coursewise. Please keep vulnerability reports out of public issues, discussions, and pull requests.
 
-When a private Coursewise reporting channel is available, include the affected component, potential impact, and enough detail for maintainers to investigate. Redact credentials and student information.
+## What to include
+
+When you can report privately, include:
+
+- A short description of the problem.
+- The affected commit or version, if you know it.
+- The steps needed to reproduce it.
+- What someone could access or change because of the issue.
+
+Redact credentials and personal student information from anything you share, including logs and screenshots. Use made-up student data if you need an example.
+
+## What to expect
+
+Maintainers will review reports as time permits and may ask for more details.
+
+## Scope
+
+This policy covers vulnerabilities in the Coursewise repository. For conduct concerns, see the [code of conduct](CODE_OF_CONDUCT.md).
