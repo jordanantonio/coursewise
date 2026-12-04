@@ -3,6 +3,10 @@ name = "coursewise-ualberta"
 version = "0.0.0"
 description = "Fetch code for the University of Alberta integration."
 requires-python = ">=3.14"
+dependencies = ["jsonschema>=4.26.0"]
+
+[project.scripts]
+ualberta-fetch = "coursewise_ualberta.pipeline:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

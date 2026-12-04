@@ -36,7 +36,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "jsonschema" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -46,7 +45,6 @@ requires-dist = [{ name = "coursewise-ualberta", editable = "integrations/ualber
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -55,6 +53,12 @@ dev = [
 name = "coursewise-ualberta"
 version = "0.0.0"
 source = { editable = "integrations/ualberta" }
+dependencies = [
+    { name = "jsonschema" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jsonschema", specifier = ">=4.26.0" }]
 
 [[package]]
 name = "iniconfig"

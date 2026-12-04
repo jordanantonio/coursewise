@@ -29,6 +29,7 @@ The repository never contains real university data; see the [data policy](docs/a
 
 - **Real data is git-ignored.** Each integration's fetch script writes real data into that integration's `data/` folder and its raw-page cache into `cache/`. Git ignores both folders. Don't commit their contents, paste them into issues, or copy them into fixtures.
 - **Fixtures are synthetic.** Tests and examples use hand-written made-up courses such as `SYN 101`. Write prerequisite wording fresh instead of copying it from a calendar, and use synthetic students and plans.
+- **Fetch UAlberta data locally.** After `uv sync`, run `uv run ualberta-fetch` from the repo root (add `--subjects ACCTG,MATH` for a quick partial run; a full run takes a few hours at 1 request per second). It writes `integrations/ualberta/data/courses.json` and `manifest.json`, which the local site then uses instead of the synthetic courses. Delete `integrations/ualberta/cache/` to refetch for a new term.
 - **Crawl politely.** Fetch scripts must obey `robots.txt`, make at most 1 request per second, send a user agent naming the project URL, and reuse the local cache so reruns don't refetch. Run them by hand, about once per term, not on a schedule or in CI.
 
 ## Pull request workflow
