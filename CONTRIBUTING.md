@@ -13,6 +13,16 @@ Read the [code of conduct](CODE_OF_CONDUCT.md) and [roadmap](ROADMAP.md) before 
 
 Keep shared planning logic university-agnostic and document institution-specific rules in community-maintained integrations. Design accessible, inclusive workflows from the start. Record each academic source, its effective calendar year or term, and its reuse terms. Confirm permission before redistributing third-party data and flag unclear terms for review. Preserve historical requirements so plans can be checked against the rules that apply to each student. Protect student privacy by redacting personal information and using synthetic examples in public contributions. Discuss significant decisions in public issues or discussions and link the outcome from the relevant pull request.
 
+## Development setup
+
+1. Install Node 26 (the version is in `.nvmrc`; with nvm, run `nvm install`).
+2. Install pnpm 12.25.1: `npm install -g pnpm@12.25.1`.
+3. Install uv by following the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/). uv installs Python 3.14 (from `.python-version`) for you.
+4. Install dependencies: `pnpm install` and `uv sync`.
+5. Start the site with `pnpm dev`.
+
+Before opening a pull request, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest`. CI runs the same checks. `AGENTS.md` lists every command.
+
 ## Pull request workflow
 
 1. Discuss substantial changes in an issue before starting. Small, self-contained fixes can go straight to a pull request.

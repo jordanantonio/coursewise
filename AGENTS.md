@@ -4,9 +4,33 @@ Guidance for AI coding agents working in this repository.
 
 ## Project state
 
-Coursewise is an open-source academic planning tool (course search, prerequisite checks, degree planning, timetables) in the foundation and research stage. There is no application code, build, lint, or test tooling yet: the repo holds only documentation (`README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`) and GitHub issue/PR templates under `.github/`. Update this file once a stack and commands exist.
+Coursewise is an open-source academic planning tool (course search, prerequisite checks, degree planning, timetables) in the foundation and research stage. The University of Alberta is the first planned integration. `ROADMAP.md` gives the intended order of work.
 
-The University of Alberta is the first planned integration. `ROADMAP.md` gives the intended order of work.
+## Layout
+
+- `packages/core` (`@coursewise/core`): university-agnostic planning logic. Biome fails if it imports from an integration or the web app.
+- `integrations/ualberta` (`@coursewise/ualberta`, Python `coursewise-ualberta`): University of Alberta integration. Python fetch code lives in `src/coursewise_ualberta/`, tests in `tests/`.
+- `apps/web` (`@coursewise/web`): Astro + React site. The page shell (nav bar, title tile, footer) is `src/layouts/Page.astro`. Design tokens (`src/styles/tokens.css`, `tokens.json`) and icons (`src/icons/`) are copied verbatim from the v6 design handoff and excluded from Biome.
+
+Pinned versions: Node 26 (`.nvmrc`), Python 3.14 (`.python-version`), pnpm 12.25.1 (`packageManager` in `package.json`).
+
+## Commands
+
+Setup: `pnpm install` and `uv sync`.
+
+| Task                                         | Command                                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Dev server                                   | `pnpm dev`                                                                              |
+| Build site                                   | `pnpm build`                                                                            |
+| Lint and format check (TS, Astro, JSON, CSS) | `pnpm lint` (fix with `pnpm format`)                                                    |
+| Typecheck                                    | `pnpm typecheck`                                                                        |
+| TS tests                                     | `pnpm test`                                                                             |
+| One TS test file / test name                 | `pnpm test packages/core/boundaries.test.ts` / `pnpm test -t "core can import"`         |
+| Python lint and format check                 | `uv run ruff check` and `uv run ruff format --check`                                    |
+| Python tests                                 | `uv run pytest`                                                                         |
+| One Python test                              | `uv run pytest integrations/ualberta/tests/test_package.py::test_package_is_importable` |
+
+CI (`.github/workflows/ci.yml`) runs all of the checks above on every PR.
 
 ## Architecture principles (from CONTRIBUTING.md and ROADMAP.md)
 
