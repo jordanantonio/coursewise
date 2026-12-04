@@ -1,16 +1,20 @@
 import {
   type Course,
   checkCourse,
+  moveCourse,
+  moveTargets,
   type Plan,
   planFile,
   planSummary,
   readPlanFile,
+  setTermStatus,
   summarize,
   termLabel,
   termOf,
+  termOrder,
   termOrderFix,
 } from "@coursewise/core";
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { courseSlug } from "../lib/courses.ts";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./MyPlan.module.css";
@@ -32,6 +36,16 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const issuesHeading = useRef<HTMLHeadingElement>(null);
   const byCode = new Map(courses.map((c) => [c.code, c]));
+  // A moved row re-renders under its new term: put focus back on its control once it has.
+  // A new object each edit, so the same control is refocused again.
+  const [refocus, setRefocus] = useState<{ id: string } | null>(null);
+  useEffect(() => {
+    if (refocus) document.getElementById(refocus.id)?.focus();
+  }, [refocus]);
+  const edit = (next: Plan, id: string) => {
+    save(next);
+    setRefocus({ id });
+  };
 
   const planned = plan?.terms.filter((t) => t.status === "planned").flatMap((t) => t.courses) ?? [];
   const issues = planned
@@ -74,6 +88,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
   };
 
   const empty = plan !== null && plan.terms.length === 0;
+  const targets = plan ? moveTargets(plan) : [];
   return (
     <>
       <section className={`${styles.tile} ${styles.titleTile}`}>
@@ -180,6 +195,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
 
           <aside className={`${styles.tile} ${styles.side}`} aria-labelledby="terms-heading">
             <h2 id="terms-heading">By term</h2>
+            <p className={styles.quiet}>Mark a term done once you've taken its courses.</p>
             {plan.terms.map(({ term, status, courses: codes }) => (
               <div key={termLabel(term)} className={styles.term}>
                 <h3>
@@ -189,8 +205,9 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                 <ul className={styles.rows}>
                   {codes.map((code) => {
                     const course = byCode.get(code);
+                    const moveId = `move-${courseSlug(code)}`;
                     return (
-                      <li key={code}>
+                      <li key={code} className={styles.rowItem}>
                         <a className={styles.row} href={`/courses/${courseSlug(code)}`}>
                           <span className={styles.rowCode}>{code}</span>
                           <span className={styles.rowTitle}>{course?.title}</span>
@@ -200,15 +217,48 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                             course && <StatusIcon summary={summarize(checkCourse(course, plan))} />
                           )}
                         </a>
+                        <select
+                          id={moveId}
+                          className={styles.move}
+                          aria-label={`Term for ${code}`}
+                          value={termOrder(term)}
+                          onChange={(e) => {
+                            const to = targets.find((t) => termOrder(t) === Number(e.target.value));
+                            if (to) edit(moveCourse(plan, code, to), moveId);
+                          }}
+                        >
+                          {targets.map((t) => (
+                            <option key={termOrder(t)} value={termOrder(t)}>
+                              {termLabel(t)}
+                            </option>
+                          ))}
+                        </select>
                       </li>
                     );
                   })}
                 </ul>
-                {status === "planned" && (
-                  <a className={styles.add} href="/">
-                    + Add a course
-                  </a>
-                )}
+                <span className={styles.termActions}>
+                  {status === "planned" && (
+                    <a className={styles.add} href="/">
+                      + Add a course
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    id={`status-${termOrder(term)}`}
+                    className={styles.add}
+                    // Visible text first in the name (WCAG label in name).
+                    aria-label={`Mark as ${status === "taken" ? "planned" : "done"}: ${termLabel(term)}`}
+                    onClick={() =>
+                      edit(
+                        setTermStatus(plan, term, status === "taken" ? "planned" : "taken"),
+                        `status-${termOrder(term)}`,
+                      )
+                    }
+                  >
+                    {status === "taken" ? "Mark as planned" : "Mark as done"}
+                  </button>
+                </span>
               </div>
             ))}
           </aside>

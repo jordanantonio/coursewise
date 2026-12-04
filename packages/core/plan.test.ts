@@ -6,12 +6,15 @@ import {
   checkCourse,
   emptyPlan,
   isPlan,
+  moveCourse,
+  moveTargets,
   type Plan,
   planFile,
   planSummary,
   type ResultState,
   readPlanFile,
   removeCourse,
+  setTermStatus,
   summarize,
   termOf,
   termOrderFix,
@@ -355,6 +358,47 @@ describe("editing a plan", () => {
     );
     expect(termOf(p, "EXM 135")).toEqual(winter27);
     expect(termOf(removeCourse(p, "EXM 135"), "EXM 135")).toBeUndefined();
+  });
+});
+
+describe("moving courses and marking terms", () => {
+  const fall25 = { season: "Fall", year: 2025 } as const;
+  const p = plan(
+    { term: fall26, status: "planned", courses: ["SYN 101", "EXM 130"] },
+    { term: winter27, status: "planned", courses: ["SYN 201"] },
+  );
+
+  test("a moved course joins or creates its new term and leaves no empty term", () => {
+    expect(moveCourse(p, "SYN 201", fall25).terms).toEqual([
+      { term: fall25, status: "planned", courses: ["SYN 201"] },
+      { term: fall26, status: "planned", courses: ["SYN 101", "EXM 130"] },
+    ]);
+    expect(moveCourse(p, "SYN 101", winter27).terms).toEqual([
+      { term: fall26, status: "planned", courses: ["EXM 130"] },
+      { term: winter27, status: "planned", courses: ["SYN 201", "SYN 101"] },
+    ]);
+  });
+
+  test("a course moved into a taken term counts as taken", () => {
+    const taken = setTermStatus(moveCourse(p, "SYN 101", fall25), fall25, "taken");
+    expect(taken.terms[0]).toEqual({ term: fall25, status: "taken", courses: ["SYN 101"] });
+    const syn201 = course("SYN 201", { kind: "course", code: "SYN 101" });
+    expect(checkCourse(syn201, taken)[0]?.detail).toBe("You took SYN 101 in Fall 2025.");
+    expect(setTermStatus(taken, fall25, "planned").terms[0]?.status).toBe("planned");
+  });
+
+  test("moving a course to the term it's already in changes nothing", () => {
+    const taken = setTermStatus(moveCourse(p, "SYN 101", fall25), fall25, "taken");
+    expect(moveCourse(taken, "SYN 101", fall25)).toBe(taken);
+  });
+
+  test("move targets span four years each side of the calendar year, plus plan terms", () => {
+    const targets = moveTargets(p);
+    expect(targets).toHaveLength(32);
+    expect(targets[0]).toEqual({ season: "Fall", year: 2022 });
+    expect(targets.at(-1)).toEqual({ season: "Summer", year: 2030 });
+    const far = { season: "Winter", year: 2040 } as const;
+    expect(moveTargets(moveCourse(p, "SYN 201", far)).at(-1)).toEqual(far);
   });
 });
 

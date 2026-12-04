@@ -152,3 +152,22 @@ test("a broken file shows an error and leaves the plan as it was", async ({ page
   expect(await saved(page)).toBe(before);
   await noAxeViolations(page);
 });
+
+test("a course moves to another term and a term is marked done, keeping focus", async ({
+  page,
+}) => {
+  await openPlan(page, plan);
+  const terms = byTerm(page);
+  // SYN 201 needs SYN 101, which is in the same term: moving SYN 101 earlier clears it.
+  const move = terms.getByRole("combobox", { name: "Term for SYN 101" });
+  await move.selectOption("Fall 2025");
+  await expect(move).toBeFocused();
+  await expect(terms.getByRole("heading", { name: /^Fall 2025/ })).toContainText("Done");
+  await expect(page.getByText("3 courses planned. 1 needs a manual check.")).toBeVisible();
+
+  const mark = terms.getByRole("button", { name: "Mark as done: Fall 2026" });
+  await mark.click();
+  await expect(terms.getByRole("button", { name: "Mark as planned: Fall 2026" })).toBeFocused();
+  await expect(page.getByText("2 courses planned. 1 needs a manual check.")).toBeVisible();
+  await noAxeViolations(page);
+});

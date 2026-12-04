@@ -167,7 +167,7 @@ function needed(rule: PrereqRule, plan: Plan): { order: number; complete: boolea
 
 /**
  * Adds a course as planned, in the first term it's offered that starts at the calendar year's
- * Fall and comes after its prerequisites already in the plan. #20 lets students move it.
+ * Fall and comes after its prerequisites already in the plan. `moveCourse` moves it.
  */
 export function addCourse(plan: Plan, course: Pick<Course, "code" | "offered" | "rule">): Plan {
   if (termOf(plan, course.code)) return plan;
@@ -182,14 +182,44 @@ export function addCourse(plan: Plan, course: Pick<Course, "code" | "offered" | 
   // Bounded: a course offered in no term (empty list) lands in the first candidate term.
   while (order < after + 5 && !course.offered.includes(termAt(order).season)) order++;
   if (order === after + 5) order = after + 1;
-  const term = termAt(order);
+  return placeCourse(plan, course.code, termAt(order));
+}
+
+/** Puts a course (not already in the plan) in a term, joining it or adding it as planned. */
+function placeCourse(plan: Plan, code: string, term: Term): Plan {
+  const order = termOrder(term);
   const existing = plan.terms.find((t) => termOrder(t.term) === order);
   const terms = existing
-    ? plan.terms.map((t) => (t === existing ? { ...t, courses: [...t.courses, course.code] } : t))
-    : [...plan.terms, { term, status: "planned" as const, courses: [course.code] }].toSorted(
+    ? plan.terms.map((t) => (t === existing ? { ...t, courses: [...t.courses, code] } : t))
+    : [...plan.terms, { term, status: "planned" as const, courses: [code] }].toSorted(
         (a, b) => termOrder(a.term) - termOrder(b.term),
       );
   return { ...plan, terms };
+}
+
+/** Moves a course to a term; it takes that term's status (a new term is planned). */
+export function moveCourse(plan: Plan, code: string, term: Term): Plan {
+  const from = termOf(plan, code);
+  // A no-op move must not drop and recreate a sole course's taken term as planned.
+  if (from && termOrder(from) === termOrder(term)) return plan;
+  return placeCourse(removeCourse(plan, code), code, term);
+}
+
+/** Marks a whole term as taken ("Done") or planned. */
+export const setTermStatus = (plan: Plan, term: Term, status: "taken" | "planned"): Plan => ({
+  ...plan,
+  terms: plan.terms.map((t) => (termOrder(t.term) === termOrder(term) ? { ...t, status } : t)),
+});
+
+/**
+ * Terms a course can move to: four years before the calendar year's Fall (for courses already
+ * taken) through four years after, plus any plan term outside that range.
+ */
+export function moveTargets(plan: Plan): Term[] {
+  const start = termOrder({ season: "Fall", year: Number.parseInt(plan.calendarYear, 10) });
+  const orders = new Set(plan.terms.map((t) => termOrder(t.term)));
+  for (let o = start - 16; o < start + 16; o++) orders.add(o);
+  return [...orders].toSorted((a, b) => a - b).map(termAt);
 }
 
 /**
