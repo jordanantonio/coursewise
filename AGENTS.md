@@ -23,3 +23,17 @@ The University of Alberta is the first planned integration. `ROADMAP.md` gives t
 - Commits: Conventional Commits, `type(scope): summary` with optional scope (e.g. `docs(data): explain calendar versions`).
 - PRs target `main` and follow `.github/PULL_REQUEST_TEMPLATE.md` (summary, related issue, verification, checklist including source/reuse permissions).
 - Substantial changes are discussed in an issue first; keep unrelated edits in separate PRs.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `jordanantonio/coursewise`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: a root `GLOSSARY.md` plus `docs/adr/`, both created only when first needed. See `docs/agents/domain.md`.
