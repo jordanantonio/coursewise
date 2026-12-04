@@ -303,6 +303,25 @@ describe("editing a plan", () => {
     });
   });
 
+  test("for one of several prerequisites, an added course goes after the earliest one", () => {
+    const winter28 = { season: "Winter", year: 2028 } as const;
+    const p = plan(
+      { term: fall26, status: "planned", courses: ["SYN 201"] },
+      { term: winter28, status: "planned", courses: ["SYN 202"] },
+    );
+    const a = { kind: "course", code: "SYN 201" } as const;
+    const b = { kind: "course", code: "SYN 202" } as const;
+    const either = offered("SYN 301", ["Fall", "Winter"], { kind: "oneOf", of: [a, b] });
+    expect(termOf(addCourse(p, either), "SYN 301")).toEqual(winter27);
+    // An alternative with a course missing doesn't count: SYN 299 isn't in the plan.
+    const missing = { kind: "course", code: "SYN 299" } as const;
+    const partial = offered("SYN 302", ["Fall", "Winter"], {
+      kind: "oneOf",
+      of: [{ kind: "all", of: [a, missing] }, b],
+    });
+    expect(termOf(addCourse(p, partial), "SYN 302")).toEqual({ season: "Fall", year: 2028 });
+  });
+
   test("terms stay in order and courses join an existing term", () => {
     let p = addCourse(emptyPlan("2026-27"), offered("EXM 135", ["Winter"]));
     p = addCourse(p, offered("SYN 101", ["Fall"]));
