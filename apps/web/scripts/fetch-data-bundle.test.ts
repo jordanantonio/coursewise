@@ -57,6 +57,10 @@ test.each([
     },
   ],
   ["the bundle is not a course list", async () => Response.json({ oops: true })],
+  [
+    "a course doesn't match the schema",
+    async () => Response.json([course, { ...course, code: "ABC 102", rule: { kind: "maybe" } }]),
+  ],
 ])("falls back to synthetic data when %s, without logging the token", async (_, fetch) => {
   const out = outFile();
   const logged: unknown[] = [];

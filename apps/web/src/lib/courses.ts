@@ -1,8 +1,9 @@
 import type { Course } from "@coursewise/core";
 import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 
-// Real data from `uv run ualberta-fetch` (git-ignored, schema-validated when written), if a
-// contributor generated it. COURSEWISE_DATA=synthetic forces the fixtures (e2e tests).
+// Real data (git-ignored), if present: written by `uv run ualberta-fetch` or the R2 download
+// (`pnpm fetch:data`), which both check each course against the schema. It isn't re-checked
+// here, so a hand-edited file isn't validated. COURSEWISE_DATA=synthetic forces the fixtures.
 const [local] = Object.values(
   import.meta.glob("../../../../integrations/ualberta/data/courses.json", {
     eager: true,
