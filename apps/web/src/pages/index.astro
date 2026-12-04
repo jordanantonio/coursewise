@@ -1,7 +1,91 @@
 ---
+import { CourseSearch } from "../components/CourseSearch.tsx";
+import search from "../icons/search.svg?raw";
 import Page from "../layouts/Page.astro";
+import { courses } from "../lib/courses.ts";
+
+const sorted = courses.toSorted((a, b) => a.code.localeCompare(b.code));
 ---
 
 <Page title="Courses" current="courses">
-  <h1 slot="title">Find a course</h1>
+  <div class="find" slot="title">
+    <h1>Find a course</h1>
+    {/* Plain GET form so it still submits without JS; the CourseSearch island takes it over. */}
+    <form id="course-search" role="search" action="/">
+      <span class="icon" aria-hidden="true" set:html={search} />
+      <label for="q" class="visually-hidden">Search courses</label>
+      <input id="q" name="q" type="search" placeholder="Course code or title, like SYN 301" />
+      <button type="submit">Search</button>
+    </form>
+  </div>
+
+  {/* shortcut: every course is serialized into the page; fine for one calendar's undergrad list, revisit if the bundle grows past a few hundred KB. */}
+  <CourseSearch client:load courses={sorted} formId="course-search" />
 </Page>
+
+<style>
+  .find {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .find h1 {
+    font: var(--cw-text-find-title);
+  }
+  form {
+    width: 100%;
+    max-width: 980px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 54px;
+    padding: 0 6px 0 20px;
+    border-radius: var(--cw-radius-pill);
+    background: var(--cw-surface-muted);
+    text-align: left;
+  }
+  .icon {
+    display: flex;
+  }
+  .icon :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 17px;
+    border: 0;
+    background: transparent;
+    color: var(--cw-ink);
+    padding: 0;
+  }
+  button {
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    height: 42px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: var(--cw-radius-pill);
+    background: var(--cw-ink);
+    color: var(--cw-surface);
+    cursor: pointer;
+    transition: background-color var(--cw-ease);
+  }
+  button:hover {
+    background: var(--cw-ink-hover);
+  }
+</style>
