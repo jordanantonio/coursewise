@@ -1,0 +1,25 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository.
+
+## Project state
+
+Coursewise is an open-source academic planning tool (course search, prerequisite checks, degree planning, timetables) in the foundation and research stage. There is no application code, build, lint, or test tooling yet: the repo holds only documentation (`README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`) and GitHub issue/PR templates under `.github/`. Update this file once a stack and commands exist.
+
+The University of Alberta is the first planned integration. `ROADMAP.md` gives the intended order of work.
+
+## Architecture principles (from CONTRIBUTING.md and ROADMAP.md)
+
+- Shared planning logic stays university-agnostic. Institution-specific rules and data live in community-maintained per-university integrations.
+- The academic data model is versioned. Every academic source records its effective calendar year or term and its reuse terms.
+- Historical requirements are preserved so a plan can be checked against the rules that applied to that student's calendar year.
+- Do not redistribute third-party data without confirmed permission; flag unclear terms for review.
+- Public examples and fixtures use synthetic student data only.
+- Accessibility (keyboard, screen reader) and inclusive language are requirements from the start.
+
+## Git conventions
+
+- Branch names: `type/short-description`, lowercase kebab case (e.g. `docs/clarify-data-sources`).
+- Commits: Conventional Commits, `type(scope): summary` with optional scope (e.g. `docs(data): explain calendar versions`).
+- PRs target `main` and follow `.github/PULL_REQUEST_TEMPLATE.md` (summary, related issue, verification, checklist including source/reuse permissions).
+- Substantial changes are discussed in an issue first; keep unrelated edits in separate PRs.
