@@ -10,7 +10,7 @@ Coursewise aims to make academic requirements easier to understand and to suppor
 - Visualize prerequisite relationships and check proposed course sequences.
 - Plan degrees and track graduation requirements by academic calendar year.
 - Build timetables and identify scheduling conflicts.
-- Find professors and explore course information.
+- Read moderated course reviews from verified students, after a moderation policy and a legal and privacy review.
 
 ## Development status and university support
 
