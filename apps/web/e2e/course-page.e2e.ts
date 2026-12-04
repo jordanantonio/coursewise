@@ -3,7 +3,8 @@ import courses from "@coursewise/ualberta/fixtures/courses.json" with { type: "j
 import { expect, test } from "@playwright/test";
 
 // The e2e build uses the synthetic fixtures (COURSEWISE_DATA=synthetic in playwright.config.ts).
-// Not imported from src/lib/courses.ts: its import.meta.glob only runs under Vite.
+// A copy of courseSlug in src/lib/courses.ts, which e2e can't import: its import.meta.glob only
+// runs under Vite. Keep the two in step.
 const courseSlug = (code: string) => code.toLowerCase().replaceAll(" ", "-");
 
 test.describe("with JavaScript off", () => {
@@ -67,6 +68,13 @@ test.describe("with JavaScript off", () => {
     await expect(lines.nth(0)).toHaveText("SYN 202 with a B or better");
     await expect(lines.nth(1)).toContainText("No credit for both SYN 340 and SYN 210");
     await expect(lines.nth(1)).toContainText("Check yourself.");
+  });
+
+  // Copy rule: remind people about advisors once per page, not on every line.
+  test("the advisor reminder is in the footer, not on each line", async ({ page }) => {
+    await page.goto("/courses/syn-340");
+    await expect(page.getByRole("contentinfo")).toContainText("academic advisor");
+    await expect(page.getByRole("region", { name: "Prerequisites" })).not.toContainText(/advisor/i);
   });
 
   // Copy rule: results describe the written rules only.

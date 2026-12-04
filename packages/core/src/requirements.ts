@@ -8,7 +8,7 @@ export interface RequirementLine {
 }
 
 export const manualReason =
-  "We can't check this automatically. Confirm it with the department or an advisor.";
+  "We can't check this automatically. Check it against the official wording.";
 
 /** Plain-language requirement lines for a course: one per top-level requirement. */
 export function requirementLines(course: Pick<Course, "prerequisiteWording" | "rule">) {

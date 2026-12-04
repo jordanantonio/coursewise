@@ -32,6 +32,9 @@ export interface RequirementResult {
 
 export const termLabel = (term: Term) => `${term.season} ${term.year}`;
 
+// shortcut: one term model for every university (these four seasons, a calendar year starting in
+// Fall, "YYYY-YY" parsed by its first year in addCourse), upgrade when a second university or
+// calendar year needs a different one.
 const seasons: TermSeason[] = ["Winter", "Spring", "Summer", "Fall"];
 /** Sortable number for a term: Winter 2027 comes after Fall 2026. */
 export const termOrder = (term: Term) => term.year * 4 + seasons.indexOf(term.season);
@@ -141,26 +144,39 @@ const termAt = (order: number): Term => ({
   year: Math.floor(order / 4),
 });
 
-const ruleCodes = (rule: PrereqRule | null): string[] =>
-  rule === null || rule.kind === "manual"
-    ? []
-    : rule.kind === "course"
-      ? [rule.code]
-      : rule.of.flatMap(ruleCodes);
+/**
+ * The term order a course must come after for its rule, and whether the plan satisfies the rule.
+ * Missing courses add nothing. A oneOf uses its earliest satisfied alternative, or its earliest
+ * partly planned one when none is satisfied; an all needs every part.
+ */
+function needed(rule: PrereqRule, plan: Plan): { order: number; complete: boolean } {
+  if (rule.kind === "manual") return { order: Number.NEGATIVE_INFINITY, complete: true };
+  if (rule.kind === "course") {
+    const term = termOf(plan, rule.code);
+    return { order: term ? termOrder(term) : Number.NEGATIVE_INFINITY, complete: !!term };
+  }
+  const parts = rule.of.map((r) => needed(r, plan));
+  if (rule.kind === "all") {
+    const order = Math.max(Number.NEGATIVE_INFINITY, ...parts.map((p) => p.order));
+    return { order, complete: parts.every((p) => p.complete) };
+  }
+  const complete = parts.some((p) => p.complete);
+  const options = parts.filter((p) => p.complete || !complete);
+  return { order: Math.min(...options.map((p) => p.order)), complete };
+}
 
 /**
  * Adds a course as planned, in the first term it's offered that starts at the calendar year's
- * Fall and comes after every prerequisite already in the plan. #20 lets students move it.
+ * Fall and comes after its prerequisites already in the plan. #20 lets students move it.
  */
 export function addCourse(plan: Plan, course: Pick<Course, "code" | "offered" | "rule">): Plan {
   if (termOf(plan, course.code)) return plan;
   const start = termOrder({ season: "Fall", year: Number.parseInt(plan.calendarYear, 10) });
   const after = Math.max(
     start - 1,
-    ...ruleCodes(course.rule).map((code) => {
-      const term = termOf(plan, code);
-      return term ? termOrder(term) : start - 1;
-    }),
+    course.rule ? needed(course.rule, plan).order : start - 1,
+    // Taken terms are done: new and moved courses go after the last one.
+    ...plan.terms.filter((t) => t.status === "taken").map((t) => termOrder(t.term)),
   );
   let order = after + 1;
   // Bounded: a course offered in no term (empty list) lands in the first candidate term.
