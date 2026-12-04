@@ -60,7 +60,7 @@ export function checkCourse(
   const before = own ? termOrder(own.term) : Number.POSITIVE_INFINITY;
   const top = rule.kind === "all" ? rule.of : [rule];
   return top.map((r, i) => {
-    const { state, detail } = evaluate(r, plan, before);
+    const { state, detail } = evaluate(r, plan, before, course.code);
     return { label: lines[i]?.label ?? "", state, detail };
   });
 }
@@ -70,14 +70,27 @@ const rank: Record<ResultState, number> = { met: 0, manual: 1, notMet: 2 };
 /** A result plus, when it is not met only because courses are absent, which ones. */
 type Check = Omit<RequirementResult, "label"> & { missing?: string[] };
 
-function evaluate(rule: PrereqRule, plan: Plan, before: number): Check {
+/** `self` is the course being checked, which an exclusion names alongside the others. */
+function evaluate(rule: PrereqRule, plan: Plan, before: number, self: string): Check {
   switch (rule.kind) {
     case "manual":
       return { state: "manual", detail: manualReason };
     case "course":
       return evaluateCourse(rule, plan, before);
+    case "exclusion": {
+      const others = rule.codes.filter((c) => c !== self);
+      const clash = others.find((c) => findEntry(plan, c));
+      const entry = clash && findEntry(plan, clash);
+      if (!entry) return { state: "met", detail: `${others.join(" and ")} isn't in your plan.` };
+      const when = termLabel(entry.term);
+      const where =
+        entry.status === "taken"
+          ? `You took ${clash} in ${when}`
+          : `${clash} is in your plan for ${when}`;
+      return { state: "notMet", detail: `${where}. You can't get credit for both.` };
+    }
     case "oneOf": {
-      const checks = rule.of.map((r) => evaluate(r, plan, before));
+      const checks = rule.of.map((r) => evaluate(r, plan, before, self));
       const best = Math.min(...checks.map((c) => rank[c.state]));
       // Prefer a reason the student can act on (term order) over "not in your plan".
       const pick = checks.find((c) => rank[c.state] === best && !c.missing);
@@ -90,7 +103,7 @@ function evaluate(rule: PrereqRule, plan: Plan, before: number): Check {
       };
     }
     case "all": {
-      const checks = rule.of.map((r) => evaluate(r, plan, before));
+      const checks = rule.of.map((r) => evaluate(r, plan, before, self));
       const worst = Math.max(...checks.map((c) => rank[c.state]));
       const shown = checks.filter((c) => rank[c.state] === worst);
       const state = shown[0]?.state ?? "met";
@@ -113,6 +126,9 @@ function evaluateCourse(
   }
   const when = termLabel(entry.term);
   const order = termOrder(entry.term);
+  if (rule.concurrent && order === before) {
+    return { state: "met", detail: `${rule.code} is in your plan for the same term, ${when}.` };
+  }
   if (order >= before) {
     const where = order === before ? `also in ${when}` : `in ${when}, after this course`;
     return { state: "notMet", detail: `${rule.code} is ${where}. It has to come first.` };
@@ -150,10 +166,15 @@ const termAt = (order: number): Term => ({
  * partly planned one when none is satisfied; an all needs every part.
  */
 function needed(rule: PrereqRule, plan: Plan): { order: number; complete: boolean } {
-  if (rule.kind === "manual") return { order: Number.NEGATIVE_INFINITY, complete: true };
+  // An exclusion is about credit, not order: it never moves a course.
+  if (rule.kind === "manual" || rule.kind === "exclusion") {
+    return { order: Number.NEGATIVE_INFINITY, complete: true };
+  }
   if (rule.kind === "course") {
     const term = termOf(plan, rule.code);
-    return { order: term ? termOrder(term) : Number.NEGATIVE_INFINITY, complete: !!term };
+    // A corequisite may share the term: the course only has to come after the term before it.
+    const order = term ? termOrder(term) - (rule.concurrent ? 1 : 0) : Number.NEGATIVE_INFINITY;
+    return { order, complete: !!term };
   }
   const parts = rule.of.map((r) => needed(r, plan));
   if (rule.kind === "all") {

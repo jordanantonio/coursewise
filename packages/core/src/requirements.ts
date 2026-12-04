@@ -31,10 +31,16 @@ export function requirementLines(course: Pick<Course, "prerequisiteWording" | "r
   );
 }
 
+const sameTerm = ", earlier or in the same term";
+
 function describe(rule: PrereqRule): string {
   switch (rule.kind) {
-    case "course":
-      return rule.minGrade ? `${rule.code} with a ${rule.minGrade} or better` : rule.code;
+    case "course": {
+      const code = rule.minGrade ? `${rule.code} with a ${rule.minGrade} or better` : rule.code;
+      return rule.concurrent ? code + sameTerm : code;
+    }
+    case "exclusion":
+      return `No credit for both ${rule.codes.join(" and ")}`;
     case "manual":
       return rule.text;
     case "all":
@@ -42,8 +48,12 @@ function describe(rule: PrereqRule): string {
       const parts = rule.of.map(describe);
       const [a, b] = parts;
       // Two simple parts read naturally inline; anything bigger becomes a "One of:" list.
-      if (b !== undefined && parts.length === 2 && rule.of.every((r) => r.kind === "course")) {
-        return `${a} ${rule.kind === "all" ? "and" : "or"} ${b}`;
+      const [x, y] = rule.of;
+      if (x?.kind === "course" && y?.kind === "course" && parts.length === 2) {
+        // Two corequisites share one "earlier or in the same term".
+        const both = x.concurrent && y.concurrent;
+        const [p, q] = both ? [a, b].map((t) => t?.slice(0, -sameTerm.length)) : [a, b];
+        return `${p} ${rule.kind === "all" ? "and" : "or"} ${q}${both ? sameTerm : ""}`;
       }
       if (parts.length === 1) return a ?? "";
       return `${rule.kind === "all" ? "All" : "One"} of: ${parts.join("; ")}`;

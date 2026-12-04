@@ -64,6 +64,10 @@
               "type": "string",
               "minLength": 1,
               "description": "Makes the result \"manual\" once the course is covered."
+            },
+            "concurrent": {
+              "const": true,
+              "description": "A corequisite: the course may also be taken in the same term."
             }
           }
         },
@@ -85,6 +89,21 @@
           "properties": {
             "kind": { "const": "oneOf" },
             "of": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PrereqRule" } }
+          }
+        },
+        {
+          "title": "ExclusionRule",
+          "description": "Credit can't be obtained for more than one of these courses (the course itself is usually one of them).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "codes"],
+          "properties": {
+            "kind": { "const": "exclusion" },
+            "codes": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "type": "string", "minLength": 1 }
+            }
           }
         },
         {
