@@ -24,6 +24,7 @@ Setup: `pnpm install` and `uv sync`.
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Dev server                                   | `pnpm dev`                                                                                     |
 | Build site                                   | `pnpm build`                                                                                   |
+| Download R2 data bundle (Cloudflare build)   | `pnpm fetch:data` (see CONTRIBUTING.md "Data bundle")                                          |
 | Lint and format check (TS, Astro, JSON, CSS) | `pnpm lint` (fix with `pnpm format`)                                                           |
 | Typecheck                                    | `pnpm typecheck`                                                                               |
 | TS tests                                     | `pnpm test`                                                                                    |

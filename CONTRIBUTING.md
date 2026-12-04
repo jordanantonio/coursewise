@@ -36,17 +36,36 @@ The repository never contains real university data; see the [data policy](docs/a
 
 The site deploys as static files to Cloudflare Pages through its Git integration: production from `main`, and a preview deploy for every pull request. A maintainer with Cloudflare access manages these project settings:
 
-| Setting                   | Value                                                       |
-| ------------------------- | ----------------------------------------------------------- |
-| Framework preset          | None                                                        |
-| Root directory            | `/` (repository root)                                       |
-| Build command             | `pnpm install --frozen-lockfile && pnpm --filter web build` |
-| Build output directory    | `apps/web/dist`                                             |
-| Production branch         | `main`, with preview deploys for all other branches         |
-| `PNPM_VERSION`            | `12.25.1` (environment variable)                            |
-| `SKIP_DEPENDENCY_INSTALL` | `1` (environment variable; the build command installs)      |
+| Setting                      | Value                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| Framework preset             | None                                                                           |
+| Root directory               | `/` (repository root)                                                          |
+| Build command                | `pnpm install --frozen-lockfile && pnpm fetch:data && pnpm --filter web build` |
+| Build output directory       | `apps/web/dist`                                                                |
+| Production branch            | `main`, with preview deploys for all other branches                            |
+| `PNPM_VERSION`               | `12.25.1` (environment variable)                                               |
+| `SKIP_DEPENDENCY_INSTALL`    | `1` (environment variable; the build command installs)                         |
+| `R2_ACCOUNT_ID`, `R2_BUCKET` | Cloudflare account ID and data bucket name (Production only)                   |
+| `R2_READ_TOKEN`              | Read-only R2 API token, stored as a **secret** (Production only)               |
 
 Node comes from `.nvmrc`. Cloudflare Web Analytics is turned on in the Pages project's Metrics tab. It's cookieless and is our only tracking: don't add other analytics or tracking scripts.
+
+### Data bundle (real courses on the public site)
+
+Real course data reaches the site only through a private Cloudflare R2 bucket, never through the repository ([data policy](docs/adr/0003-data-policy.md)). Before building, `pnpm fetch:data` downloads the object `ualberta/courses.json` with the read-only token. It keeps only the public fields (code, title, credits, terms offered, prerequisite wording, parsed rule, official links) and writes them to the git-ignored `integrations/ualberta/data/courses.json`. If the settings are missing, the bundle is gone or the download fails, the build logs why and carries on with the synthetic courses. Only production builds get the token, so preview deploys always show synthetic data.
+
+Upload (maintainers, about once per term):
+
+1. Run `uv run ualberta-fetch` and check the result locally with `pnpm dev`.
+2. Upload `integrations/ualberta/data/courses.json` to the bucket under the key `ualberta/courses.json`: in the dashboard (R2 > bucket > Upload, inside a `ualberta` folder), or with `pnpm dlx wrangler r2 object put <bucket>/ualberta/courses.json --file integrations/ualberta/data/courses.json --remote`.
+3. Retry the latest production deployment in the Pages project. The build log shows `Data bundle: N courses downloaded.` and the demo banner is gone.
+
+Takedown (within 48 hours of a university objection):
+
+1. Delete `ualberta/courses.json` from the bucket (dashboard, or `pnpm dlx wrangler r2 object delete <bucket>/ualberta/courses.json --remote`).
+2. Retry the latest production deployment. The build log shows `Data bundle: R2 answered 404, building with synthetic data.` and the site shows the demo banner again.
+3. In the Pages project's Deployments list, delete every older deployment built with real data, so no deployment URL or rollback still serves it.
+4. Record the takedown on the tracking issue. The integration goes back to local-only use until the objection is resolved.
 
 Whenever the site shows synthetic courses (any course linking to `*.example.edu`), every page shows a demo banner. It disappears only when all courses are real.
 
