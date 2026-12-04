@@ -32,6 +32,9 @@ export interface RequirementResult {
 
 export const termLabel = (term: Term) => `${term.season} ${term.year}`;
 
+// shortcut: one term model for every university (these four seasons, a calendar year starting in
+// Fall, "YYYY-YY" parsed by its first year in addCourse), upgrade when a second university or
+// calendar year needs a different one.
 const seasons: TermSeason[] = ["Winter", "Spring", "Summer", "Fall"];
 /** Sortable number for a term: Winter 2027 comes after Fall 2026. */
 export const termOrder = (term: Term) => term.year * 4 + seasons.indexOf(term.season);
