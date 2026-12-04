@@ -37,7 +37,27 @@
   line-height: 1.45;
   color: var(--cw-text-2);
 }
+.met,
+.notMet,
 .manual {
   font-weight: 600;
+}
+.met {
+  color: var(--cw-met-text);
+}
+.notMet {
+  color: var(--cw-not-text);
+}
+.manual {
   color: var(--cw-manual-text);
+}
+.status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.status .icon {
+  margin-top: 0;
 }

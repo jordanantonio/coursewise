@@ -1,8 +1,10 @@
-import { type Course, requirementLines, searchCourses } from "@coursewise/core";
+import { type Course, checkCourse, type Plan, searchCourses, summarize } from "@coursewise/core";
 import { useEffect, useRef, useState } from "react";
 import { courseFacts, courseSlug } from "../lib/courses.ts";
+import { usePlan } from "../lib/plan.ts";
 import styles from "./CourseSearch.module.css";
-import { RequirementLines } from "./RequirementLines.tsx";
+import { PlanToggle } from "./PlanToggle.tsx";
+import { CourseStatus, RequirementLines, uncheckedLines } from "./RequirementLines.tsx";
 
 const filters = ["All", "Fall", "Winter", "No prerequisites"] as const;
 type Filter = (typeof filters)[number];
@@ -28,6 +30,8 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   const [filter, setFilter] = useState<Filter>("All");
   const [selected, setSelected] = useState<string | null>(null);
   const allPill = useRef<HTMLButtonElement>(null);
+  // One calendar year per data file, so every course shares it.
+  const [plan, save] = usePlan(courses[0]?.calendarYear ?? "");
 
   useEffect(() => {
     const form = document.getElementById(formId) as HTMLFormElement;
@@ -103,6 +107,8 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
                 course={course}
                 current={course === current}
                 onSelect={() => setSelected(course.code)}
+                plan={plan}
+                save={save}
               />
             ))}
           </ul>
@@ -122,17 +128,24 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
           </p>
         )}
       </section>
-      {current && <CoursePanel course={current} />}
+      {current && <CoursePanel course={current} plan={plan} save={save} />}
     </div>
   );
 }
 
-// #19 adds the overall plan status and the Add toggle to each row.
+interface PlanProps {
+  /** null until the plan has been read from this browser: no results or toggles yet. */
+  plan: Plan | null;
+  save: (plan: Plan) => void;
+}
+
 function CourseRow({
   course,
   current,
   onSelect,
-}: {
+  plan,
+  save,
+}: PlanProps & {
   course: Course;
   current: boolean;
   onSelect: () => void;
@@ -152,13 +165,14 @@ function CourseRow({
           <span className={styles.title}>{course.title}</span>
           <span className={styles.terms}>{course.offered.join(", ")}</span>
         </span>
+        {plan && <CourseStatus summary={summarize(checkCourse(course, plan))} />}
       </button>
+      {plan && <PlanToggle course={course} plan={plan} save={save} compact />}
     </li>
   );
 }
 
-// #19 adds plan results to the lines and the Add/Remove button.
-function CoursePanel({ course }: { course: Course }) {
+function CoursePanel({ course, plan, save }: PlanProps & { course: Course }) {
   return (
     <aside
       className={`${styles.tile} ${styles.side}`}
@@ -171,9 +185,12 @@ function CoursePanel({ course }: { course: Course }) {
         <span className={styles.facts}>{courseFacts(course)}</span>
       </div>
       <div>
-        <h3 className={styles.subheading}>Prerequisites</h3>
-        <RequirementLines lines={requirementLines(course)} />
+        <h3 className={styles.subheading}>
+          {plan ? "Prerequisites, checked against your plan" : "Prerequisites"}
+        </h3>
+        <RequirementLines lines={plan ? checkCourse(course, plan) : uncheckedLines(course)} />
       </div>
+      {plan && <PlanToggle course={course} plan={plan} save={save} />}
       <a className={styles.secondary} href={`/courses/${courseSlug(course.code)}`}>
         Full course page
       </a>

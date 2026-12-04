@@ -1,7 +1,8 @@
 ---
 // Course page per the v6 handoff. Static HTML: fully readable with JavaScript off.
-import { type Course, requirementLines } from "@coursewise/core";
-import { RequirementLines } from "../../components/RequirementLines.tsx";
+// Two small islands add the plan: the Add toggle and the checked requirement lines.
+import type { Course } from "@coursewise/core";
+import { CheckedPrerequisites, PlanStatus } from "../../components/CoursePlan.tsx";
 import chevronLeft from "../../icons/chevron-left.svg?raw";
 import external from "../../icons/external.svg?raw";
 import Page from "../../layouts/Page.astro";
@@ -27,18 +28,18 @@ const moreLinks = [
 ---
 
 <Page title={`${course.code} ${course.title}`} current="courses">
-  <Fragment slot="title">
+  <div class="title-tile" slot="title">
     <div class="title">
       <a class="back" href="/"><span aria-hidden="true" set:html={chevronLeft} />Courses</a>
       <h1><span class="code">{course.code}</span> <span>{course.title}</span></h1>
       <p class="facts">{courseFacts(course)}</p>
     </div>
-  </Fragment>
+    <PlanStatus client:load course={course} />
+  </div>
 
   <div class="body">
     <section class="tile main" aria-labelledby="prereq-heading">
-      <h2 id="prereq-heading">Prerequisites</h2>
-      <RequirementLines lines={requirementLines(course)} />
+      <CheckedPrerequisites client:load course={course} headingId="prereq-heading" />
       {
         course.prerequisiteWording !== null && (
           <div class="wording">
@@ -72,6 +73,13 @@ const moreLinks = [
 </Page>
 
 <style>
+  .title-tile {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+  }
   .title {
     display: flex;
     flex-direction: column;

@@ -1,0 +1,48 @@
+/* Values from the v6 handoff: "Add toggle (row)" and the side panel's Add/Remove button. */
+.compact,
+.full {
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--cw-radius-pill);
+  cursor: pointer;
+  transition:
+    background-color var(--cw-ease),
+    color var(--cw-ease);
+}
+.compact {
+  flex: none;
+  font-size: 14px;
+  height: 38px;
+  min-width: 88px;
+  margin-block: 6px;
+  padding: 0 14px;
+  background: var(--cw-surface);
+  color: var(--cw-ink);
+  border: 1px solid var(--cw-ink);
+}
+.compact[aria-pressed="false"]:hover {
+  background: var(--cw-ink);
+  color: var(--cw-surface);
+}
+.compact[aria-pressed="true"] {
+  background: var(--cw-bg);
+  border-color: var(--cw-bg);
+}
+.full {
+  font-size: 15px;
+  height: 46px;
+  padding: 0 20px;
+  border: 0;
+  background: var(--cw-ink);
+  color: var(--cw-surface);
+}
+.full:hover {
+  background: var(--cw-ink-hover);
+}
+.full[aria-pressed="true"] {
+  background: var(--cw-surface-muted);
+  color: var(--cw-ink);
+}
+.full[aria-pressed="true"]:hover {
+  background: var(--cw-bg);
+}
