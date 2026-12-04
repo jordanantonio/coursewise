@@ -74,9 +74,7 @@ test.describe("with JavaScript off", () => {
   test("the advisor reminder is in the footer, not on each line", async ({ page }) => {
     await page.goto("/courses/syn-340");
     await expect(page.getByRole("contentinfo")).toContainText("academic advisor");
-    await expect(page.getByRole("region", { name: "Prerequisites" })).not.toContainText(
-      /advisor/i,
-    );
+    await expect(page.getByRole("region", { name: "Prerequisites" })).not.toContainText(/advisor/i);
   });
 
   // Copy rule: results describe the written rules only.
