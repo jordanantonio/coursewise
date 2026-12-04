@@ -23,6 +23,14 @@ Keep shared planning logic university-agnostic and document institution-specific
 
 Before opening a pull request, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest`. CI runs the same checks. `AGENTS.md` lists every command.
 
+## Working with university data
+
+The repository never contains real university data; see the [data policy](docs/adr/0003-data-policy.md).
+
+- **Real data is git-ignored.** Each integration's fetch script writes real data into that integration's `data/` folder and its raw-page cache into `cache/`. Git ignores both folders. Don't commit their contents, paste them into issues, or copy them into fixtures.
+- **Fixtures are synthetic.** Tests and examples use hand-written made-up courses such as `SYN 101`. Write prerequisite wording fresh instead of copying it from a calendar, and use synthetic students and plans.
+- **Crawl politely.** Fetch scripts must obey `robots.txt`, make at most 1 request per second, send a user agent naming the project URL, and reuse the local cache so reruns don't refetch. Run them by hand, about once per term, not on a schedule or in CI.
+
 ## Pull request workflow
 
 1. Discuss substantial changes in an issue before starting. Small, self-contained fixes can go straight to a pull request.
