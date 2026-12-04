@@ -17,6 +17,11 @@ The University of Alberta is the first planned integration. `ROADMAP.md` gives t
 - Public examples and fixtures use synthetic student data only.
 - Accessibility (keyboard, screen reader) and inclusive language are requirements from the start.
 
+## Decisions and design
+
+- Read `docs/adr/` before starting work. It records the stack, the JSON Schema data format, the data policy and the v1 scope. Don't reopen these decisions without an issue.
+- UI tickets cite the v6 design handoff at `design/coursewise-v6-handoff/README.md`. It's a private local handoff, kept out of the repo (`design/` is git-ignored). If it's missing, rely on the ticket text and ask a maintainer.
+
 ## Git conventions
 
 - Branch names: `type/short-description`, lowercase kebab case (e.g. `docs/clarify-data-sources`).

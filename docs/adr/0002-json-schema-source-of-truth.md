@@ -1,0 +1,3 @@
+# JSON Schema is the single source of truth for the data format
+
+Python writes course and prerequisite rule data (fetch and parse), and TypeScript reads it (engine and web app). A format defined in either language would drift from the other, so it is defined once as JSON Schema in `core`. TypeScript types are generated from the schema and committed, and CI fails if they are stale. Fixtures and generated data are validated against the schema in both languages, with Ajv in TypeScript and `jsonschema` in Python. To change the format, edit the schema and regenerate the types. Don't edit the generated types by hand.
