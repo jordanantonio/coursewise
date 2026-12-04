@@ -1,0 +1,16 @@
+{
+  "name": "@coursewise/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./course.schema.json": "./schema/course.schema.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "gen:types": "json2ts -i schema/course.schema.json -o src/course.generated.ts"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^16.0.0"
+  }
+}

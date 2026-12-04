@@ -1,0 +1,25 @@
+[project]
+name = "coursewise"
+version = "0.0.0"
+requires-python = ">=3.14"
+dependencies = [
+    "coursewise-ualberta",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["integrations/*"]
+
+[tool.uv.sources]
+coursewise-ualberta = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["integrations"]

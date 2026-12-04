@@ -1,0 +1,25 @@
+{
+  "name": "coursewise",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @coursewise/web dev",
+    "build": "pnpm --filter @coursewise/web build",
+    "fetch:data": "node apps/web/scripts/fetch-data-bundle.ts",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "gen:types": "pnpm --filter @coursewise/core gen:types",
+    "test:e2e": "pnpm --filter @coursewise/web test:e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

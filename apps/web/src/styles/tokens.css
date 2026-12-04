@@ -1,0 +1,60 @@
+/* Coursewise v6 design tokens. Import once, globally (e.g. in the Astro base layout). */
+@import url("https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap");
+
+:root {
+  /* Colour: surfaces */
+  --cw-bg: #E9E7DF;            /* page background (warm grey) */
+  --cw-surface: #FFFFFF;       /* tiles, nav bar */
+  --cw-surface-muted: #F4F2EC; /* search field, inactive pills, selected row, wording box */
+  --cw-row-hover: #F7F6F2;
+  --cw-divider: #EFEDE7;       /* row dividers inside tiles */
+  --cw-border: #D5D1C6;        /* outlined (secondary) buttons */
+
+  /* Colour: text */
+  --cw-ink: #16181D;           /* primary text, primary buttons */
+  --cw-ink-hover: #2C2F36;     /* primary button hover */
+  --cw-text-2: #3A3D45;        /* secondary text (≥ 9:1 on white) */
+  --cw-text-3: #5E6068;        /* counts, quiet labels (≥ 6:1 on white) */
+  --cw-link: #0F66B0;          /* links only; no large blue surfaces */
+  --cw-selection: #E8C7AB;     /* ::selection */
+
+  /* Colour: requirement results. Never use colour alone: always pair with the icon AND the word. */
+  --cw-met: #0E6B53;           /* icon fill */
+  --cw-met-text: #0B5A45;
+  --cw-not: #B42318;
+  --cw-not-text: #9A1F14;
+  --cw-manual: #5A3FB5;
+  --cw-manual-text: #47309A;
+
+  /* Type */
+  --cw-font: "Jost", system-ui, sans-serif;
+  --cw-text-page-title: 500 34px/1.1 var(--cw-font);  /* letter-spacing: -0.015em */
+  --cw-text-find-title: 500 28px/1.1 var(--cw-font);  /* the centred "Find a course" */
+  --cw-text-tile-title: 500 20px/1.2 var(--cw-font);
+  --cw-text-panel-title: 500 26px/1.1 var(--cw-font);
+  --cw-text-row-code: 600 18px/1.2 var(--cw-font);
+  --cw-text-row-title: 500 17px/1.3 var(--cw-font);
+  --cw-text-body: 400 16px/1.5 var(--cw-font);
+  --cw-text-small: 400 14px/1.45 var(--cw-font);
+  --cw-text-label: 600 13px/1.3 var(--cw-font);       /* status labels, hints */
+
+  /* Shape and spacing */
+  --cw-radius-tile: 12px;
+  --cw-radius-row: 10px;
+  --cw-radius-pill: 999px;
+  --cw-page-pad: 12px;          /* page edge padding and gap between tiles */
+  --cw-tile-pad: 24px 32px;     /* main tiles; title tile uses 28px 32px */
+  --cw-side-width: 440px;       /* side panel max width; min 360px */
+  --cw-nav-height: 52px;
+  --cw-control-h: 44px;         /* buttons; search field is 54px; pills 34–38px */
+  --cw-focus: 2px solid var(--cw-ink);
+  --cw-focus-offset: 3px;
+  --cw-ease: 150ms ease-out;    /* hover colour transitions only */
+}
+
+body { margin: 0; background: var(--cw-bg); color: var(--cw-ink); font: var(--cw-text-body); font-variant-numeric: tabular-nums; }
+::selection { background: var(--cw-selection); color: var(--cw-ink); }
+a { color: var(--cw-ink); }
+a:hover { color: var(--cw-link); }
+:where(a, button, input, select):focus-visible { outline: var(--cw-focus); outline-offset: var(--cw-focus-offset); }
+input { caret-color: var(--cw-link); }
