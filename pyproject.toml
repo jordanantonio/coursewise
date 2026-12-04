@@ -16,7 +16,11 @@ members = ["integrations/*"]
 coursewise-ualberta = { workspace = true }
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = [
+    "jsonschema>=4.26.0",
+    "pytest",
+    "ruff",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["integrations"]

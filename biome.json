@@ -1,10 +1,22 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": {
-    "includes": ["**", "!apps/web/src/icons", "!apps/web/src/styles/tokens.*"]
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
   },
-  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "files": {
+    "includes": [
+      "**",
+      "!apps/web/src/icons",
+      "!apps/web/src/styles/tokens.*",
+      "!packages/core/src/course.generated.ts"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
   "overrides": [
     {
       "includes": ["packages/core/**"],
@@ -36,7 +48,10 @@
       "includes": ["**/*.astro"],
       "linter": {
         "rules": {
-          "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" }
+          "correctness": {
+            "noUnusedVariables": "off",
+            "noUnusedImports": "off"
+          }
         }
       }
     }
