@@ -198,8 +198,12 @@ function placeCourse(plan: Plan, code: string, term: Term): Plan {
 }
 
 /** Moves a course to a term; it takes that term's status (a new term is planned). */
-export const moveCourse = (plan: Plan, code: string, term: Term): Plan =>
-  placeCourse(removeCourse(plan, code), code, term);
+export function moveCourse(plan: Plan, code: string, term: Term): Plan {
+  const from = termOf(plan, code);
+  // A no-op move must not drop and recreate a sole course's taken term as planned.
+  if (from && termOrder(from) === termOrder(term)) return plan;
+  return placeCourse(removeCourse(plan, code), code, term);
+}
 
 /** Marks a whole term as taken ("Done") or planned. */
 export const setTermStatus = (plan: Plan, term: Term, status: "taken" | "planned"): Plan => ({

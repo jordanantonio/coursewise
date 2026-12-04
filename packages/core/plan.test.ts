@@ -387,6 +387,11 @@ describe("moving courses and marking terms", () => {
     expect(setTermStatus(taken, fall25, "planned").terms[0]?.status).toBe("planned");
   });
 
+  test("moving a course to the term it's already in changes nothing", () => {
+    const taken = setTermStatus(moveCourse(p, "SYN 101", fall25), fall25, "taken");
+    expect(moveCourse(taken, "SYN 101", fall25)).toBe(taken);
+  });
+
   test("move targets span four years each side of the calendar year, plus plan terms", () => {
     const targets = moveTargets(p);
     expect(targets).toHaveLength(32);
