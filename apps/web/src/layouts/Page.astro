@@ -1,6 +1,7 @@
 ---
 // Global shell from the v6 handoff: nav bar, title tile, page body, one-line footer.
 import "../styles/tokens.css";
+import { courses, hasSyntheticCourses } from "../lib/courses.ts";
 
 interface Props {
   title: string;
@@ -20,6 +21,13 @@ const takedownUrl =
   </head>
   <body>
     <div class="page">
+      {
+        hasSyntheticCourses(courses) && (
+          <section class="demo" aria-label="Demo data">
+            <strong>Demo.</strong> These are made-up courses, not real University of Alberta data.
+          </section>
+        )
+      }
       <header class="nav">
         <a class="wordmark" href="/" aria-label="coursewise home">coursewise</a>
         <nav aria-label="Main">
@@ -60,6 +68,13 @@ const takedownUrl =
     display: flex;
     flex-direction: column;
     gap: var(--cw-page-pad);
+  }
+  .demo {
+    background: var(--cw-ink);
+    color: var(--cw-surface);
+    border-radius: var(--cw-radius-tile);
+    padding: 10px 20px;
+    font: var(--cw-text-small);
   }
   .nav {
     background: var(--cw-surface);
