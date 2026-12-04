@@ -20,6 +20,16 @@ import { usePlan } from "../lib/plan.ts";
 import styles from "./MyPlan.module.css";
 import { icons, StatusIcon, words } from "./RequirementLines.tsx";
 
+// Heard, not seen: inline because the page's CSS has no shared visually-hidden class.
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as const;
+
 type PlanCourse = Pick<
   Course,
   "code" | "title" | "offered" | "rule" | "prerequisiteWording" | "calendarYear"
@@ -42,9 +52,12 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
   useEffect(() => {
     if (refocus) document.getElementById(refocus.id)?.focus();
   }, [refocus]);
-  const edit = (next: Plan, id: string) => {
+  // Read out by the summary's live region, so each edit is announced once with its result.
+  const [announcement, setAnnouncement] = useState("");
+  const edit = (next: Plan, id: string, message: string) => {
     save(next);
     setRefocus({ id });
+    setAnnouncement(message);
   };
 
   const planned = plan?.terms.filter((t) => t.status === "planned").flatMap((t) => t.courses) ?? [];
@@ -61,8 +74,9 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
     .toSorted((a, b) => (a.state === b.state ? 0 : a.state === "notMet" ? -1 : 1));
   const count = (state: string) => issues.filter((i) => i.state === state).length;
 
-  const applyFix = (fixed: Plan) => {
+  const applyFix = (fixed: Plan, message: string) => {
     save(fixed);
+    setAnnouncement(message);
     // The button goes away with the issue: keep focus in the list instead of losing it.
     issuesHeading.current?.focus();
   };
@@ -95,6 +109,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
         <div className={styles.titleText}>
           <h1>My plan</h1>
           <p aria-live="polite">
+            {announcement && <span style={visuallyHidden}>{announcement}. </span>}
             {plan &&
               (empty
                 ? "No courses in your plan yet."
@@ -172,7 +187,10 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                         <button
                           type="button"
                           className={styles.primary}
-                          onClick={() => applyFix(fix)}
+                          aria-label={`Move to ${termLabel(fixTerm)}: ${course.code}`}
+                          onClick={() =>
+                            applyFix(fix, `${course.code} moved to ${termLabel(fixTerm)}`)
+                          }
                         >
                           Move to {termLabel(fixTerm)}
                         </button>
@@ -181,6 +199,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                           <a
                             className={styles.secondary}
                             href={`/courses/${courseSlug(course.code)}`}
+                            aria-label={`See the rule: ${course.code}`}
                           >
                             See the rule
                           </a>
@@ -224,7 +243,12 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                           value={termOrder(term)}
                           onChange={(e) => {
                             const to = targets.find((t) => termOrder(t) === Number(e.target.value));
-                            if (to) edit(moveCourse(plan, code, to), moveId);
+                            if (to)
+                              edit(
+                                moveCourse(plan, code, to),
+                                moveId,
+                                `${code} moved to ${termLabel(to)}`,
+                              );
                           }}
                         >
                           {targets.map((t) => (
@@ -253,6 +277,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                       edit(
                         setTermStatus(plan, term, status === "taken" ? "planned" : "taken"),
                         `status-${termOrder(term)}`,
+                        `${termLabel(term)} marked ${status === "taken" ? "planned" : "done"}`,
                       )
                     }
                   >

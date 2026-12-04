@@ -27,6 +27,7 @@ async function noAxeViolations(page: Page) {
 
 const needsALook = (page: Page) => page.getByRole("region", { name: /^Needs a look/ });
 const byTerm = (page: Page) => page.getByRole("complementary", { name: "By term" });
+const liveRegion = (page: Page) => page.locator("p[aria-live=polite]");
 
 test("a Not met course moves to the next term it's offered and the issue clears", async ({
   page,
@@ -51,9 +52,10 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   await expect(byTerm(page).getByRole("img", { name: "Not met" })).toHaveCount(1);
   await noAxeViolations(page);
 
-  const move = page.getByRole("button", { name: "Move to Fall 2027" });
+  const move = page.getByRole("button", { name: "Move to Fall 2027: SYN 201" });
   await move.focus();
   await page.keyboard.press("Enter");
+  await expect(liveRegion(page)).toContainText("SYN 201 moved to Fall 2027.");
   await expect(page.getByText("4 courses planned. 1 needs a manual check.")).toBeVisible();
   await expect(issues).toHaveCount(1);
   await expect(issues.first()).toContainText("SYN 399");
@@ -71,7 +73,7 @@ test("a Check yourself course links to its rule", async ({ page }) => {
   await openPlan(page, plan);
   const issue = needsALook(page).getByRole("listitem").filter({ hasText: "SYN 399" });
   await expect(issue).toContainText("Check yourself.");
-  await issue.getByRole("link", { name: "See the rule" }).click();
+  await issue.getByRole("link", { name: "See the rule: SYN 399" }).click();
   await expect(page).toHaveURL(/\/courses\/syn-399$/);
   await expect(page.getByRole("link", { name: "Open my plan" })).toHaveAttribute("href", "/plan");
 });
@@ -153,21 +155,29 @@ test("a broken file shows an error and leaves the plan as it was", async ({ page
   await noAxeViolations(page);
 });
 
-test("a course moves to another term and a term is marked done, keeping focus", async ({
+test("by keyboard, a course moves to another term and a term is marked done, keeping focus", async ({
   page,
 }) => {
   await openPlan(page, plan);
   const terms = byTerm(page);
-  // SYN 201 needs SYN 101, which is in the same term: moving SYN 101 earlier clears it.
   const move = terms.getByRole("combobox", { name: "Term for SYN 101" });
-  await move.selectOption("Fall 2025");
+  await move.focus();
+  // Type-ahead picks the next option starting with S; arrow keys open a popup on macOS instead.
+  await page.keyboard.press("S");
+  await expect(liveRegion(page)).toContainText("SYN 101 moved to Spring 2027.");
+  // The select re-rendered under its new term and has focus again.
+  await expect(
+    terms.locator("div", { has: page.getByRole("heading", { name: /^Spring 2027/ }) }),
+  ).toContainText("SYN 101");
   await expect(move).toBeFocused();
-  await expect(terms.getByRole("heading", { name: /^Fall 2025/ })).toContainText("Done");
-  await expect(page.getByText("3 courses planned. 1 needs a manual check.")).toBeVisible();
 
-  const mark = terms.getByRole("button", { name: "Mark as done: Fall 2026" });
-  await mark.click();
+  await terms.getByRole("button", { name: "Mark as done: Fall 2026" }).focus();
+  await page.keyboard.press("Enter");
   await expect(terms.getByRole("button", { name: "Mark as planned: Fall 2026" })).toBeFocused();
-  await expect(page.getByText("2 courses planned. 1 needs a manual check.")).toBeVisible();
+  await expect(liveRegion(page)).toContainText("Fall 2026 marked done.");
+
+  await page.keyboard.press("Enter");
+  await expect(terms.getByRole("button", { name: "Mark as done: Fall 2026" })).toBeFocused();
+  await expect(liveRegion(page)).toContainText("Fall 2026 marked planned.");
   await noAxeViolations(page);
 });
