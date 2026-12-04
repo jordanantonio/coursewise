@@ -1,0 +1,69 @@
+"""Prerequisite wording -> rule tree (`PrereqRule` in packages/core/schema/course.schema.json).
+
+Rule-based on purpose: wording that doesn't match a known pattern returns None rather than a guess,
+so the course page shows the official wording with a "Check yourself" line.
+"""
+
+import re
+
+type Rule = dict
+
+COURSE = re.compile(
+    r"([A-Z]{2,6} \d{3}[A-Z]?)(?: with a minimum grade of ([A-F][+-]?))?"
+)
+CONSENT = re.compile(r"(?:the )?consent of the (department|instructor)", re.IGNORECASE)
+STANDING = re.compile(r"(?:first|second|third|fourth)-year standing", re.IGNORECASE)
+EXCLUSION = re.compile(
+    rf"Credit cannot be obtained for both ({COURSE.pattern}) and ({COURSE.pattern})"
+)
+
+
+def parse_prerequisite(wording: str) -> Rule | None:
+    """Parse official prerequisite wording into a rule, or None if any part isn't understood."""
+    sentences = re.split(r"\.\s+", wording.strip().removesuffix("."))
+    return _group("all", [_sentence(s) for s in sentences])
+
+
+def _sentence(text: str) -> Rule | None:
+    if m := EXCLUSION.fullmatch(text):
+        return {
+            "kind": "manual",
+            "text": f"No credit for both {m.group(1)} and {m.group(4)}",
+        }
+    return _group("all", [_clause(part) for part in re.split(r", and |; ", text)])
+
+
+def _clause(text: str) -> Rule | None:
+    """One requirement: a course, a list of courses, a choice, or something to check manually."""
+    if m := re.fullmatch(r"one of (.+)", text, flags=re.IGNORECASE):
+        return _group(
+            "oneOf", [_atom(alt) for alt in re.split(r",? or |, ", m.group(1))]
+        )
+    if " or " in text:
+        if " and " in text:
+            return None  # "A and B or C" states no grouping: don't guess.
+        return _group("oneOf", [_atom(alt) for alt in re.split(r",? or |, ", text)])
+    return _group("all", [_atom(part) for part in re.split(r",? and |, ", text)])
+
+
+def _atom(text: str) -> Rule | None:
+    if m := COURSE.fullmatch(text):
+        code, grade = m.groups()
+        return {"kind": "course", "code": code} | ({"minGrade": grade} if grade else {})
+    if m := CONSENT.fullmatch(text):
+        return {"kind": "manual", "text": f"Consent of the {m.group(1).lower()}"}
+    if STANDING.fullmatch(text):
+        return {"kind": "manual", "text": text[0].upper() + text[1:]}
+    if text.lower() == "equivalent":
+        return {
+            "kind": "manual",
+            "text": "An equivalent course, as judged by the department",
+        }
+    return None
+
+
+def _group(kind: str, rules: list[Rule | None]) -> Rule | None:
+    if any(r is None for r in rules):
+        return None
+    flat = [c for r in rules for c in (r["of"] if r["kind"] == kind else [r])]
+    return flat[0] if len(flat) == 1 else {"kind": kind, "of": flat}

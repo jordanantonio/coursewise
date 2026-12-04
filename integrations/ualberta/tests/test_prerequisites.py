@@ -1,0 +1,18 @@
+import json
+from pathlib import Path
+
+import pytest
+from coursewise_ualberta.prerequisites import parse_prerequisite
+
+ROOT = Path(__file__).resolve().parents[3]
+COURSES = json.loads((ROOT / "integrations/ualberta/fixtures/courses.json").read_text())
+WITH_WORDING = [c for c in COURSES if c["prerequisiteWording"] is not None]
+
+
+@pytest.mark.parametrize("course", WITH_WORDING, ids=lambda c: c["code"])
+def test_fixture_wording_parses_to_its_rule(course):
+    assert parse_prerequisite(course["prerequisiteWording"]) == course["rule"]
+
+
+def test_mixed_and_or_without_grouping_is_not_guessed():
+    assert parse_prerequisite("SYN 101 and SYN 102 or EXM 130.") is None
