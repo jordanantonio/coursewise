@@ -1,6 +1,7 @@
 import type { Course } from "@coursewise/core";
+import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 import { describe, expect, test } from "vitest";
-import { courses, hasSyntheticCourses } from "./courses.ts";
+import { hasSyntheticCourses } from "./courses.ts";
 
 const course = (catalogue: string): Course => ({
   code: "ABC 101",
@@ -17,8 +18,9 @@ const real = course("https://apps.ualberta.ca/catalogue/course/abc/101");
 const synthetic = course("https://catalogue.example.edu/courses/syn-101");
 
 describe("hasSyntheticCourses", () => {
-  test("the site's current data is synthetic", () => {
-    expect(hasSyntheticCourses(courses)).toBe(true);
+  // Not `courses`: that is real data when a contributor has run the fetch locally.
+  test("the synthetic fixtures are synthetic", () => {
+    expect(hasSyntheticCourses(fixtures as Course[])).toBe(true);
   });
 
   test("real courses only are not synthetic", () => {

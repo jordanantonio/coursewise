@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
+import courses from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 import { expect, test } from "@playwright/test";
-import { courseSlug, courses } from "../src/lib/courses.ts";
+
+// The e2e build uses the synthetic fixtures (COURSEWISE_DATA=synthetic in playwright.config.ts).
+// Not imported from src/lib/courses.ts: its import.meta.glob only runs under Vite.
+const courseSlug = (code: string) => code.toLowerCase().replaceAll(" ", "-");
 
 test.describe("with JavaScript off", () => {
   // Course pages must be fully readable with JavaScript off.
