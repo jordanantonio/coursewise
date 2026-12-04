@@ -1,0 +1,33 @@
+# Private design handoff (kept local)
+design/
+
+# Real university data: generated locally, never committed (see data policy)
+integrations/*/data/
+integrations/*/cache/
+
+# Node / Astro
+node_modules/
+dist/
+.astro/
+coverage/
+*.log
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Cloudflare / secrets
+.wrangler/
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
