@@ -35,10 +35,7 @@ test("matches the start of words anywhere in the title", () => {
 });
 
 test("an exact code match comes first", () => {
-  expect(codes("exm 135", [c("EXM 200", "After EXM 135"), ...all])).toEqual([
-    "EXM 135",
-    "EXM 200",
-  ]);
+  expect(codes("exm 135", [c("EXM 200", "After EXM 135"), ...all])).toEqual(["EXM 135", "EXM 200"]);
 });
 
 test("no match returns nothing", () => {
