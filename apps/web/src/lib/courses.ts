@@ -4,6 +4,10 @@ import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "
 // shortcut: synthetic fixtures only (validated in CI); real local data arrives with #14.
 export const courses = fixtures as Course[];
 
+/** True when any course is made up (synthetic fixtures link to *.example.edu), so pages must show the demo banner. */
+export const hasSyntheticCourses = (list: Course[]) =>
+  list.some((c) => new URL(c.officialUrls.catalogue).hostname.endsWith(".example.edu"));
+
 /** URL segment for a course page: "SYN 301" -> "syn-301". */
 export const courseSlug = (code: string) => code.toLowerCase().replaceAll(" ", "-");
 
