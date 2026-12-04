@@ -322,6 +322,14 @@ describe("editing a plan", () => {
     expect(termOf(addCourse(p, partial), "SYN 302")).toEqual({ season: "Fall", year: 2028 });
   });
 
+  test("an added course never joins a taken term", () => {
+    const p = plan({ term: fall26, status: "taken", courses: ["SYN 100"] });
+    expect(addCourse(p, offered("SYN 101", ["Fall", "Winter"])).terms).toEqual([
+      { term: fall26, status: "taken", courses: ["SYN 100"] },
+      { term: winter27, status: "planned", courses: ["SYN 101"] },
+    ]);
+  });
+
   test("terms stay in order and courses join an existing term", () => {
     let p = addCourse(emptyPlan("2026-27"), offered("EXM 135", ["Winter"]));
     p = addCourse(p, offered("SYN 101", ["Fall"]));
@@ -388,6 +396,20 @@ describe("termOrderFix", () => {
     } as Course;
     const p = plan({ term: fall26, status: "planned", courses: ["SYN 301", "SYN 302"] });
     expect(termOf(termOrderFix(p, syn302) as Plan, "SYN 302")).toEqual(fall27);
+  });
+
+  test("a moved course never lands in a taken term", () => {
+    const p = plan(
+      { term: winter27, status: "planned", courses: ["SYN 301", "SYN 350"] },
+      { term: winter28, status: "taken", courses: ["SYN 100"] },
+    );
+    expect(termOrderFix(p, syn350)).toEqual(
+      plan(
+        { term: winter27, status: "planned", courses: ["SYN 301"] },
+        { term: winter28, status: "taken", courses: ["SYN 100"] },
+        { term: { season: "Winter", year: 2029 }, status: "planned", courses: ["SYN 350"] },
+      ),
+    );
   });
 
   test("has no fix when moving wouldn't clear Not met", () => {

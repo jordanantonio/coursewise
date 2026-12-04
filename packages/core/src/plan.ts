@@ -169,7 +169,12 @@ function needed(rule: PrereqRule, plan: Plan): { order: number; complete: boolea
 export function addCourse(plan: Plan, course: Pick<Course, "code" | "offered" | "rule">): Plan {
   if (termOf(plan, course.code)) return plan;
   const start = termOrder({ season: "Fall", year: Number.parseInt(plan.calendarYear, 10) });
-  const after = Math.max(start - 1, course.rule ? needed(course.rule, plan).order : start - 1);
+  const after = Math.max(
+    start - 1,
+    course.rule ? needed(course.rule, plan).order : start - 1,
+    // Taken terms are done: new and moved courses go after the last one.
+    ...plan.terms.filter((t) => t.status === "taken").map((t) => termOrder(t.term)),
+  );
   let order = after + 1;
   // Bounded: a course offered in no term (empty list) lands in the first candidate term.
   while (order < after + 5 && !course.offered.includes(termAt(order).season)) order++;
