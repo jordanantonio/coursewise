@@ -13,6 +13,10 @@ export const courses = (
   local && process.env.COURSEWISE_DATA !== "synthetic" ? local : fixtures
 ) as Course[];
 
+/** True when any course is made up (synthetic fixtures link to *.example.edu), so pages must show the demo banner. */
+export const hasSyntheticCourses = (list: Course[]) =>
+  list.some((c) => new URL(c.officialUrls.catalogue).hostname.endsWith(".example.edu"));
+
 /** URL segment for a course page: "SYN 301" -> "syn-301". */
 export const courseSlug = (code: string) => code.toLowerCase().replaceAll(" ", "-");
 
