@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My plan: coursewise</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E9E7DF;font-variant-numeric:tabular-nums}
+a{color:#16181D}a:hover{color:#0F66B0}
+a:focus-visible,button:focus-visible{outline:2px solid #16181D;outline-offset:3px}
+::selection{background:#E8C7AB;color:#16181D}
+.dbtn,.wbtn,.row{transition:background-color .15s ease-out}
+.dbtn:hover{background:#2C2F36 !important}
+.wbtn:hover{background:#E9E7DF !important}
+.row:hover{background:#F7F6F2}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 960px; background: #E9E7DF; color: #16181D; font-family: 'Jost', system-ui, sans-serif; font-size: 16px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+
+<header style="background: #FFFFFF; border-radius: 12px; height: 52px; padding: 0 12px 0 20px; display: flex; align-items: center; gap: 16px">
+<a href="SearchV6.dc.html" aria-label="coursewise home" style="font-size: 20px; font-weight: 500; letter-spacing: -0.02em; text-decoration: none; flex: 1 1 0">coursewise</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; font-size: 15px; font-weight: 500">
+<a href="SearchV6.dc.html" style="text-decoration: none; padding: 0 12px; min-height: 40px; display: flex; align-items: center">Courses</a>
+<a href="PlannerV6.dc.html" aria-current="page" style="text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; padding: 0 12px; min-height: 40px; display: flex; align-items: center; gap: 6px">My plan <span style="font-size: 12px; font-weight: 600; background: #16181D; color: #FFFFFF; border-radius: 999px; padding: 0 7px; line-height: 18px">5</span></a>
+</nav>
+<span style="flex: 1 1 0; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; color: #3A3D45">UAlberta · <button type="button" class="wbtn" style="font: inherit; font-size: 13px; font-weight: 500; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D5D1C6; background: #FFFFFF; color: #16181D; cursor: pointer">2026–27 calendar</button></span>
+</header>
+
+<section style="border-radius: 12px; background: #FFFFFF; padding: 28px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 34px; font-weight: 500; line-height: 1.1; letter-spacing: -0.015em">My plan</h1>
+<p style="margin: 0; font-size: 16px; color: #3A3D45">{{ summary }} Saved in this browser only.</p>
+</div>
+<span style="display: flex; gap: 8px">
+<button type="button" class="wbtn" style="font: inherit; font-size: 15px; font-weight: 600; height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #D5D1C6; background: #FFFFFF; color: #16181D; cursor: pointer">Import</button>
+<button type="button" class="dbtn" style="font: inherit; font-size: 15px; font-weight: 600; height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #16181D; color: #FFFFFF; cursor: pointer">Export plan</button>
+</span>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+
+<section aria-labelledby="att-h" style="flex: 999 1 560px; min-width: 0; border-radius: 12px; background: #FFFFFF; padding: 24px 32px 12px">
+<h2 id="att-h" style="margin: 0 0 8px; font-size: 20px; font-weight: 500">Needs a look <span style="font-weight: 400; color: #5E6068">{{ issueCount }}</span></h2>
+<sc-for list="{{ issues }}" as="i" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 0; border-top: 1px solid #EFEDE7">
+<span style="flex: none; align-self: flex-start; margin-top: 3px">
+<sc-if value="{{ i.isNot }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#B42318"></rect><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ i.isManual }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.6L15.4 8 8 15.4 0.6 8z" fill="#5A3FB5"></path><circle cx="7.4" cy="7.4" r="2.3" stroke="#fff" stroke-width="1.5" fill="none"></circle><path d="M9.1 9.1l1.8 1.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"></path></svg></sc-if>
+</span>
+<span style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 17px"><strong style="font-weight: 600">{{ i.code }}</strong> <span style="font-weight: 500">{{ i.title }}</span> <span style="color: #3A3D45">· {{ i.term }}</span></span>
+<span style="font-size: 15px; line-height: 1.45; color: #3A3D45"><strong style="font-weight: 600; color: {{ i.color }}">{{ i.state }}.</strong> {{ i.detail }}</span>
+</span>
+<sc-if value="{{ i.canFix }}" hint-placeholder-val="{{ true }}"><button type="button" class="dbtn" onClick="{{ i.fix }}" style="flex: none; font: inherit; font-size: 14px; font-weight: 600; height: 38px; padding: 0 16px; border-radius: 999px; border: 0; background: #16181D; color: #FFFFFF; cursor: pointer">{{ i.fixText }}</button></sc-if>
+<sc-if value="{{ i.isManual }}" hint-placeholder-val="{{ false }}"><a href="CourseV6.dc.html" class="wbtn" style="flex: none; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D5D1C6; text-decoration: none; font-size: 14px; font-weight: 600">See the rule</a></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ allClear }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 0; border-top: 1px solid #EFEDE7; color: #3A3D45">Nothing needs a look right now.</p></sc-if>
+</section>
+
+<aside aria-labelledby="terms-h" style="flex: 1 1 360px; max-width: 440px; border-radius: 12px; background: #FFFFFF; padding: 24px 28px 16px; box-sizing: border-box">
+<h2 id="terms-h" style="margin: 0 0 4px; font-size: 20px; font-weight: 500">By term</h2>
+<sc-for list="{{ terms }}" as="t" hint-placeholder-count="4">
+<div style="padding-top: 14px">
+<h3 style="margin: 0 0 4px; display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 600">{{ t.name }}<span style="font-size: 13px; font-weight: 400; color: #3A3D45">{{ t.kind }}</span></h3>
+<ul style="list-style: none; margin: 0 -8px; padding: 0">
+<sc-for list="{{ t.courses }}" as="c" hint-placeholder-count="2">
+<li><a href="CourseV6.dc.html" class="row" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; border-top: 1px solid #EFEDE7; border-radius: 8px; text-decoration: none">
+<span style="flex: none; width: 76px; font-weight: 600">{{ c.code }}</span>
+<span style="flex: 1; min-width: 0; font-size: 14px; color: #3A3D45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ c.title }}</span>
+<sc-if value="{{ c.isMet }}" hint-placeholder-val="{{ true }}"><svg role="img" aria-label="All met" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.2" fill="#0E6B53"></circle><path d="M4.6 8.2l2.3 2.3 4.6-4.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+<sc-if value="{{ c.isNot }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Not met" width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="#B42318"></rect><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ c.isManual }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Check yourself" width="16" height="16" viewBox="0 0 16 16"><path d="M8 0.6L15.4 8 8 15.4 0.6 8z" fill="#5A3FB5"></path><circle cx="7.4" cy="7.4" r="2.3" stroke="#fff" stroke-width="1.5" fill="none"></circle><path d="M9.1 9.1l1.8 1.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ c.done }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #3A3D45">Done</span></sc-if>
+</a></li>
+</sc-for>
+</ul>
+<sc-if value="{{ t.planned }}" hint-placeholder-val="{{ true }}"><a href="SearchV6.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; font-size: 14px; font-weight: 600; color: #0F66B0; text-decoration: none">+ Add a course</a></sc-if>
+</div>
+</sc-for>
+</aside>
+</div>
+
+<footer style="padding: 16px 8px 8px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: #3A3D45">
+<span style="font-weight: 500; color: #16181D">coursewise</span>
+<span>Independent and open source. Not affiliated with the University of Alberta.</span>
+<span>A check of the written rules, not permission to enrol.</span>
+<a href="#" style="margin-left: auto">Data concerns or takedown</a>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { moved: false };
+}
+renderVals() {
+const moved = this.state.moved;
+const color = { not: '#9A1F14', manual: '#47309A' };
+const issues = [];
+if (!moved) issues.push({ code: 'SYN 350', title: 'Advanced Synthesis', term: 'Winter 2027', s: 'not', state: 'Not met', detail: 'SYN 301 is in the same term and has to come first. SYN 350 is only offered in Winter.', canFix: true, fixText: 'Move to Winter 2028', fix: () => this.setState({ moved: true }) });
+issues.push({ code: 'SYN 301', title: 'Applied Synthesis', term: 'Winter 2027', s: 'manual', state: 'Check yourself', detail: 'Needs a C- in SYN 201. We can’t see grades.', canFix: false });
+issues.push({ code: 'SYN 399', title: 'Independent Project', term: 'Winter 2027', s: 'manual', state: 'Check yourself', detail: 'Needs department consent. Ask the department.', canFix: false });
+const c = (code, title, s) => ({ code, title, isMet: s === 'met', isNot: s === 'not', isManual: s === 'manual', done: s === 'done' });
+const terms = [
+{ name: 'Fall 2025', kind: 'Done', planned: false, courses: [ c('SYN 101', 'Foundations of Synthesis', 'done'), c('EXM 120', 'Example Calculus I', 'done') ] },
+{ name: 'Winter 2026', kind: 'Done', planned: false, courses: [ c('SYN 102', 'Synthesis Practice', 'done'), c('EXM 130', 'Example Statistics', 'done') ] },
+{ name: 'Fall 2026', kind: 'Planned', planned: true, courses: [ c('SYN 201', 'Synthesis Structures', 'met'), c('SYN 204', 'Synthesis and Society', 'met') ] },
+{ name: 'Winter 2027', kind: 'Planned', planned: true, courses: [ c('SYN 301', 'Applied Synthesis', 'manual') ].concat(moved ? [] : [ c('SYN 350', 'Advanced Synthesis', 'not') ]).concat([ c('SYN 399', 'Independent Project', 'manual') ]) }
+];
+if (moved) terms.push({ name: 'Winter 2028', kind: 'Planned', planned: true, courses: [ c('SYN 350', 'Advanced Synthesis', 'met') ] });
+return {
+issueCount: issues.length, allClear: issues.length === 0,
+summary: moved ? '5 courses planned. 2 need a manual check.' : '5 courses planned. 1 isn’t met yet and 2 need a manual check.',
+issues: issues.map((i) => Object.assign({}, i, { color: color[i.s], isNot: i.s === 'not', isManual: i.s === 'manual' })),
+terms
+};
+}
+}
+</script>
+</body>
+</html>

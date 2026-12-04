@@ -1,6 +1,3 @@
-# Private design handoff (kept local)
-design/
-
 # Real university data: generated locally, never committed (see data policy)
 integrations/*/data/
 integrations/*/cache/
