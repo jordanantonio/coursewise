@@ -31,6 +31,24 @@ The repository never contains real university data; see the [data policy](docs/a
 - **Fixtures are synthetic.** Tests and examples use hand-written made-up courses such as `SYN 101`. Write prerequisite wording fresh instead of copying it from a calendar, and use synthetic students and plans.
 - **Crawl politely.** Fetch scripts must obey `robots.txt`, make at most 1 request per second, send a user agent naming the project URL, and reuse the local cache so reruns don't refetch. Run them by hand, about once per term, not on a schedule or in CI.
 
+## Deployment
+
+The site deploys as static files to Cloudflare Pages through its Git integration: production from `main`, and a preview deploy for every pull request. A maintainer with Cloudflare access manages these project settings:
+
+| Setting                   | Value                                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| Framework preset          | None                                                        |
+| Root directory            | `/` (repository root)                                       |
+| Build command             | `pnpm install --frozen-lockfile && pnpm --filter web build` |
+| Build output directory    | `apps/web/dist`                                             |
+| Production branch         | `main`, with preview deploys for all other branches         |
+| `PNPM_VERSION`            | `12.25.1` (environment variable)                            |
+| `SKIP_DEPENDENCY_INSTALL` | `1` (environment variable; the build command installs)      |
+
+Node comes from `.nvmrc`. Cloudflare Web Analytics is turned on in the Pages project's Metrics tab. It's cookieless and is our only tracking: don't add other analytics or tracking scripts.
+
+Whenever the site shows synthetic courses (any course linking to `*.example.edu`), every page shows a demo banner. It disappears only when all courses are real.
+
 ## Pull request workflow
 
 1. Discuss substantial changes in an issue before starting. Small, self-contained fixes can go straight to a pull request.
