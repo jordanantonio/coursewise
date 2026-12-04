@@ -4,6 +4,8 @@ export {
   checkCourse,
   emptyPlan,
   isPlan,
+  moveCourse,
+  moveTargets,
   type Plan,
   planFile,
   planSummary,
@@ -11,10 +13,12 @@ export {
   type ResultState,
   readPlanFile,
   removeCourse,
+  setTermStatus,
   summarize,
   type Term,
   termLabel,
   termOf,
+  termOrder,
   termOrderFix,
 } from "./plan.ts";
 export { type RequirementLine, requirementLines } from "./requirements.ts";

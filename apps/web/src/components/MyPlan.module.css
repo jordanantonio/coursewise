@@ -169,13 +169,20 @@
 .rows {
   margin: 0 -8px;
 }
+.rowItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--cw-divider);
+}
 .row {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
   padding: 0 8px;
-  border-top: 1px solid var(--cw-divider);
   border-radius: 8px;
   text-decoration: none;
   transition: background-color var(--cw-ease);
@@ -210,4 +217,29 @@
 .titleText .error {
   max-width: 60ch;
   color: var(--cw-ink);
+}
+/* No v6 design for editing terms yet: plain controls in the handoff's tokens. */
+.move {
+  flex: none;
+  max-width: 120px;
+  min-height: 32px;
+  border: 1px solid var(--cw-border);
+  border-radius: 8px;
+  background: var(--cw-surface);
+  color: var(--cw-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.termActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+button.add {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
 }
