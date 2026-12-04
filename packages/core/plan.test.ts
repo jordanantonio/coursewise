@@ -6,10 +6,12 @@ import {
   emptyPlan,
   isPlan,
   type Plan,
+  planSummary,
   type ResultState,
   removeCourse,
   summarize,
   termOf,
+  termOrderFix,
 } from "./src/index.ts";
 
 const course = (code: string, rule: Course["rule"], wording: string | null = "…") =>
@@ -324,6 +326,77 @@ describe("editing a plan", () => {
     expect(termOf(p, "EXM 135")).toEqual(winter27);
     expect(termOf(removeCourse(p, "EXM 135"), "EXM 135")).toBeUndefined();
   });
+});
+
+describe("termOrderFix", () => {
+  const syn301 = { ...course("SYN 301", null), offered: ["Fall", "Winter"] } as Course;
+  const syn350 = {
+    ...course("SYN 350", { kind: "course", code: "SYN 301" }),
+    offered: ["Winter"],
+  } as Course;
+  const fall27 = { season: "Fall", year: 2027 } as const;
+  const winter28 = { season: "Winter", year: 2028 } as const;
+
+  test("moves a course to the next term it's offered after its prerequisite", () => {
+    const p = plan(
+      { term: fall26, status: "planned", courses: ["SYN 201"] },
+      { term: winter27, status: "planned", courses: [syn301.code, "SYN 350"] },
+    );
+    expect(termOrderFix(p, syn350)).toEqual(
+      plan(
+        { term: fall26, status: "planned", courses: ["SYN 201"] },
+        { term: winter27, status: "planned", courses: ["SYN 301"] },
+        { term: winter28, status: "planned", courses: ["SYN 350"] },
+      ),
+    );
+  });
+
+  test("a course planned before its prerequisite moves after it", () => {
+    const p = plan(
+      { term: winter27, status: "planned", courses: ["SYN 350"] },
+      { term: fall27, status: "planned", courses: ["SYN 301"] },
+    );
+    expect(termOf(termOrderFix(p, syn350) as Plan, "SYN 350")).toEqual(winter28);
+  });
+
+  test("a Fall-only course moves to the next Fall", () => {
+    const syn302 = {
+      ...course("SYN 302", { kind: "course", code: "SYN 301" }),
+      offered: ["Fall"],
+    } as Course;
+    const p = plan({ term: fall26, status: "planned", courses: ["SYN 301", "SYN 302"] });
+    expect(termOf(termOrderFix(p, syn302) as Plan, "SYN 302")).toEqual(fall27);
+  });
+
+  test("has no fix when moving wouldn't clear Not met", () => {
+    // SYN 301 isn't in the plan: no term would help.
+    const p = plan({ term: winter27, status: "planned", courses: ["SYN 350"] });
+    expect(termOrderFix(p, syn350)).toBeUndefined();
+  });
+
+  test("has no fix for a course that is met, or already taken", () => {
+    const met = plan(
+      { term: fall26, status: "planned", courses: ["SYN 301"] },
+      { term: winter27, status: "planned", courses: ["SYN 350"] },
+    );
+    expect(termOrderFix(met, syn350)).toBeUndefined();
+    const taken = plan({ term: winter27, status: "taken", courses: ["SYN 301", "SYN 350"] });
+    expect(termOrderFix(taken, syn350)).toBeUndefined();
+  });
+});
+
+describe("planSummary", () => {
+  test("names what needs a look", () => {
+    expect(planSummary(5, 1, 2)).toBe(
+      "5 courses planned. 1 isn't met yet and 2 need a manual check.",
+    );
+    expect(planSummary(5, 0, 2)).toBe("5 courses planned. 2 need a manual check.");
+    expect(planSummary(3, 2, 1)).toBe(
+      "3 courses planned. 2 aren't met yet and 1 needs a manual check.",
+    );
+  });
+  test("says nothing more when nothing needs a look", () =>
+    expect(planSummary(1, 0, 0)).toBe("1 course planned."));
 });
 
 describe("isPlan", () => {

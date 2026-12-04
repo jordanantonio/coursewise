@@ -16,3 +16,21 @@
   font-weight: 600;
   color: var(--cw-ink);
 }
+/* Primary, like the handoff's "Open my plan" button. */
+.open {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 20px;
+  border-radius: var(--cw-radius-pill);
+  background: var(--cw-ink);
+  color: var(--cw-surface);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--cw-ease);
+}
+.open:hover {
+  background: var(--cw-ink-hover);
+  color: var(--cw-surface);
+}

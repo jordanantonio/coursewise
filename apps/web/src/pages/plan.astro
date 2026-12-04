@@ -1,0 +1,23 @@
+---
+// My plan per the v6 handoff. The plan lives only in this browser, so one island renders the
+// whole page, title tile included.
+import { MyPlan } from "../components/MyPlan.tsx";
+import Page from "../layouts/Page.astro";
+import { courses } from "../lib/courses.ts";
+
+// Only the fields the checks and rows need are serialized into the page.
+const planCourses = courses.map(
+  ({ code, title, offered, rule, prerequisiteWording, calendarYear }) => ({
+    code,
+    title,
+    offered,
+    rule,
+    prerequisiteWording,
+    calendarYear,
+  }),
+);
+---
+
+<Page title="My plan" current="plan">
+  <MyPlan client:load courses={planCourses} />
+</Page>

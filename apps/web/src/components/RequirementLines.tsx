@@ -11,8 +11,8 @@ export interface Line {
   detail: string | null;
 }
 
-const icons = { met: metIcon, notMet: notMetIcon, manual: checkYourselfIcon };
-const words = { met: "Met", notMet: "Not met", manual: "Check yourself" };
+export const icons = { met: metIcon, notMet: notMetIcon, manual: checkYourselfIcon };
+export const words = { met: "Met", notMet: "Not met", manual: "Check yourself" };
 
 /** Lines before any plan is checked (no JavaScript, or before the plan is read). */
 export const uncheckedLines = (course: Pick<Course, "prerequisiteWording" | "rule">): Line[] =>
@@ -65,6 +65,14 @@ export function CourseStatus({ summary }: { summary: ReturnType<typeof summarize
       <Icon svg={icons[state]} size={15} />
       {summaryWords[summary]}
     </span>
+  );
+}
+
+/** A course's overall result as a standalone icon (no word next to it), named for screen readers. */
+export function StatusIcon({ summary }: { summary: ReturnType<typeof summarize> }) {
+  const svg = icons[summary === "none" ? "met" : summary];
+  return (
+    <img className={styles.icon} src={svg} alt={summaryWords[summary]} width={16} height={16} />
   );
 }
 

@@ -176,6 +176,31 @@ export function addCourse(plan: Plan, course: Pick<Course, "code" | "offered" | 
   return { ...plan, terms };
 }
 
+/**
+ * The "Move to {term}" fix for a planned course that is Not met only because of term order:
+ * the plan with the course moved to the next term it's offered after its prerequisites.
+ * Undefined when the course is met, taken, or a move wouldn't clear Not met (e.g. a missing course).
+ */
+export function termOrderFix(
+  plan: Plan,
+  course: Pick<Course, "code" | "offered" | "rule" | "prerequisiteWording">,
+): Plan | undefined {
+  if (findEntry(plan, course.code)?.status !== "planned") return undefined;
+  if (summarize(checkCourse(course, plan)) !== "notMet") return undefined;
+  const moved = addCourse(removeCourse(plan, course.code), course);
+  return summarize(checkCourse(course, moved)) === "notMet" ? undefined : moved;
+}
+
+/** My plan's one-sentence summary: "5 courses planned. 1 isn't met yet and 2 need a manual check." */
+export function planSummary(planned: number, notMet: number, manual: number) {
+  const issues = [
+    notMet > 0 && `${notMet} ${notMet === 1 ? "isn't" : "aren't"} met yet`,
+    manual > 0 && `${manual} ${manual === 1 ? "needs" : "need"} a manual check`,
+  ].filter(Boolean);
+  const count = `${planned} ${planned === 1 ? "course" : "courses"} planned.`;
+  return issues.length > 0 ? `${count} ${issues.join(" and ")}.` : count;
+}
+
 /** Removes a course from every term, dropping terms left empty. */
 export function removeCourse(plan: Plan, code: string): Plan {
   const terms = plan.terms
