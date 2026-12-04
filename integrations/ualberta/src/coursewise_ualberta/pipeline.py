@@ -2,7 +2,8 @@
 
 uv run ualberta-fetch [--subjects ACCTG,MATH]
 
-Pages are cached in integrations/ualberta/cache/ forever: delete it for a fresh term.
+Hand-written rules in integrations/ualberta/data/fixes.json ({"CODE 101": rule}, git-ignored)
+override the parser for those course codes. Pages are cached in integrations/ualberta/cache/ forever: delete it for a fresh term.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from jsonschema import Draft202012Validator
 
 from coursewise_ualberta import catalogue
 from coursewise_ualberta.fetch import Disallowed, PoliteFetcher
+from coursewise_ualberta.prerequisites import parse_prerequisite
 
 SOURCE = "https://apps.ualberta.ca/catalogue"
 CALENDAR_YEAR = "2026-27"
@@ -41,7 +43,9 @@ def run(
     subjects: Iterable[str] | None = None,
     parse: Callable[[str], dict | None] = no_rule,
 ) -> list[dict]:
-    validator = Draft202012Validator(json.loads(SCHEMA_PATH.read_text()))
+    schema = json.loads(SCHEMA_PATH.read_text())
+    validator = Draft202012Validator(schema)
+    fixes = load_fixes(out_dir / "fixes.json", schema)
     wanted = (
         {s.strip().lower().replace(" ", "_") for s in subjects} if subjects else None
     )
@@ -54,9 +58,11 @@ def run(
             course = html and catalogue.course_page(html, url, CALENDAR_YEAR)
             if not course:
                 continue
-            # Parse step (#16/#17): wording -> rule. A manual fix list slots in here too.
+            # Parse step (#16/#17): wording -> rule, then the manual fix list wins by code.
             if course["prerequisiteWording"]:
                 course["rule"] = parse(course["prerequisiteWording"])
+            if course["code"] in fixes:
+                course["rule"] = fixes[course["code"]]
             errors = [e.message for e in validator.iter_errors(course)]
             if errors:
                 print(f"skipped {url}: {errors[0]}", file=sys.stderr)
@@ -80,6 +86,20 @@ def run(
     return courses
 
 
+def load_fixes(path: Path, schema: dict) -> dict[str, dict]:
+    """Read the manual fix list, refusing any entry that isn't a valid rule."""
+    if not path.exists():
+        return {}
+    fixes = json.loads(path.read_text())
+    rule = Draft202012Validator(
+        {"$ref": "#/$defs/PrereqRule", "$defs": schema["$defs"]}
+    )
+    for code, fix in fixes.items():
+        if errors := [e.message for e in rule.iter_errors(fix)]:
+            raise ValueError(f"{path}: fix for {code} is not a valid rule: {errors[0]}")
+    return fixes
+
+
 def _get(fetcher, url: str) -> str | None:
     try:
         return fetcher.get(url)
@@ -99,5 +119,6 @@ def main() -> None:
         INTEGRATION / "data",
         today=date.today(),
         subjects=args.subjects.split(",") if args.subjects else None,
+        parse=parse_prerequisite,
     )
     print(f"wrote {len(courses)} courses to {INTEGRATION / 'data'}")
