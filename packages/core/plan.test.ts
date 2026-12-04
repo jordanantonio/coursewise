@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   addCourse,
@@ -6,8 +7,10 @@ import {
   emptyPlan,
   isPlan,
   type Plan,
+  planFile,
   planSummary,
   type ResultState,
+  readPlanFile,
   removeCourse,
   summarize,
   termOf,
@@ -420,5 +423,53 @@ describe("isPlan", () => {
     ["a course that isn't a code", term({ courses: [301] })],
   ])("rejects %s", (_, value) => {
     expect(isPlan(value)).toBe(false);
+  });
+});
+
+describe("plan files", () => {
+  const saved = plan(
+    { term: { season: "Fall", year: 2025 }, status: "taken", courses: ["EXM 130"] },
+    { term: fall26, status: "planned", courses: ["SYN 101", "SYN 201"] },
+  );
+
+  test("an exported plan reads back exactly", () => {
+    expect(readPlanFile(planFile(saved), "2026-27")).toEqual({ plan: saved });
+  });
+
+  test("a file from before plans had a version migrates to version 1", () => {
+    // Synthetic fixture: the same plan as `saved`, written before the `version` field existed.
+    const v0 = readFileSync(new URL("fixtures/plan-v0.json", import.meta.url), "utf8");
+    expect(readPlanFile(v0, "2026-27")).toEqual({ plan: saved });
+  });
+
+  const unchanged = "Nothing was imported, and your plan hasn't changed.";
+  const notAPlan = `This file isn't a Coursewise plan, or it's damaged. ${unchanged}`;
+  const twice = { term: fall26, status: "planned", courses: ["SYN 101"] };
+
+  test.each([
+    ["text that isn't JSON", "{ not json", notAPlan],
+    ["JSON that isn't a plan", '{"name": "my notes"}', notAPlan],
+    ["JSON null", "null", notAPlan],
+    ["a list", "[]", notAPlan],
+    [
+      "an unknown status",
+      planFile({ ...saved, terms: [{ ...twice, status: "dropped" }] } as Plan),
+      notAPlan,
+    ],
+    ["the same term twice", planFile(plan(twice, twice)), notAPlan],
+    ["the same course twice", planFile(plan(twice, { ...twice, term: winter27 })), notAPlan],
+    ["an empty term", planFile(plan({ ...twice, courses: [] })), notAPlan],
+    [
+      "a newer version",
+      planFile({ ...saved, version: 2 } as unknown as Plan),
+      `This plan was saved by a newer version of Coursewise. ${unchanged}`,
+    ],
+    [
+      "another calendar year",
+      planFile({ ...saved, calendarYear: "2025-26" }),
+      `This plan is for the 2025-26 calendar, and Coursewise only has 2026-27 for now. ${unchanged}`,
+    ],
+  ])("rejects %s with a plain error", (_, text, error) => {
+    expect(readPlanFile(text, "2026-27")).toEqual({ error });
   });
 });

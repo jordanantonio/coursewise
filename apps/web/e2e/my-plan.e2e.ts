@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -101,5 +102,53 @@ test("nothing needs a look, and an empty plan", async ({ page }) => {
   await openPlan(page, { ...plan, terms: [] });
   await expect(page.getByText("No courses in your plan yet.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Find a course" })).toHaveAttribute("href", "/");
+  await noAxeViolations(page);
+});
+
+const summary = "4 courses planned. 1 isn't met yet and 1 needs a manual check.";
+const saved = (page: Page) => page.evaluate(() => localStorage.getItem("coursewise:plan"));
+
+async function importFile(page: Page, file: string | { name: string; buffer: Buffer }) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import" }).click();
+  await (await chooser).setFiles(
+    typeof file === "string" ? file : { ...file, mimeType: "application/json" },
+  );
+}
+
+test("an exported plan imports back exactly in another browser", async ({ page, browser }) => {
+  await openPlan(page, plan);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export plan" }).click();
+  expect((await download).suggestedFilename()).toBe("coursewise-plan-2026-27.json");
+  const file = await (await download).path();
+
+  // A fresh context has its own localStorage, like another browser.
+  const other = await (await browser.newContext()).newPage();
+  await openPlan(other, { ...plan, terms: [] });
+  await importFile(other, file);
+  await expect(other.getByText(summary)).toBeVisible();
+  expect(JSON.parse((await saved(other)) ?? "")).toEqual(plan);
+  await noAxeViolations(other);
+  await other.context().close();
+});
+
+test("a plan file from an older version is migrated on import", async ({ page }) => {
+  await openPlan(page, { ...plan, terms: [] });
+  const v0 = new URL("../../../packages/core/fixtures/plan-v0.json", import.meta.url);
+  await importFile(page, fileURLToPath(v0));
+  await expect(page.getByText("2 courses planned. 1 isn't met yet.")).toBeVisible();
+  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 1 });
+});
+
+test("a broken file shows an error and leaves the plan as it was", async ({ page }) => {
+  await openPlan(page, plan);
+  const before = await saved(page);
+  await importFile(page, { name: "plan.json", buffer: Buffer.from("{ not a plan") });
+  await expect(page.getByRole("alert")).toHaveText(
+    "This file isn't a Coursewise plan, or it's damaged. Nothing was imported, and your plan hasn't changed.",
+  );
+  await expect(page.getByText(summary)).toBeVisible();
+  expect(await saved(page)).toBe(before);
   await noAxeViolations(page);
 });

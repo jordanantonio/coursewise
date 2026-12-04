@@ -206,3 +206,8 @@
   color: var(--cw-link);
   text-decoration: none;
 }
+/* Import problems: plain ink, not alarm red (handoff: "without alarm"). */
+.titleText .error {
+  max-width: 60ch;
+  color: var(--cw-ink);
+}

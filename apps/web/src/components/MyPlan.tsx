@@ -2,13 +2,15 @@ import {
   type Course,
   checkCourse,
   type Plan,
+  planFile,
   planSummary,
+  readPlanFile,
   summarize,
   termLabel,
   termOf,
   termOrderFix,
 } from "@coursewise/core";
-import { useRef } from "react";
+import { type ChangeEvent, useRef, useState } from "react";
 import { courseSlug } from "../lib/courses.ts";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./MyPlan.module.css";
@@ -24,7 +26,10 @@ type PlanCourse = Pick<
  * Renders only the title until the plan is read, since the plan lives only in this browser.
  */
 export function MyPlan({ courses }: { courses: PlanCourse[] }) {
-  const [plan, save] = usePlan(courses[0]?.calendarYear ?? "");
+  const calendarYear = courses[0]?.calendarYear ?? "";
+  const [plan, save] = usePlan(calendarYear);
+  const [importError, setImportError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const issuesHeading = useRef<HTMLHeadingElement>(null);
   const byCode = new Map(courses.map((c) => [c.code, c]));
 
@@ -48,6 +53,26 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
     issuesHeading.current?.focus();
   };
 
+  const exportPlan = () => {
+    if (!plan) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([planFile(plan)], { type: "application/json" }));
+    link.download = `coursewise-plan-${plan.calendarYear}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
+  // The file is untrusted: the saved plan is replaced only once the whole file checks out.
+  const importPlan = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // so choosing the same file again still fires a change
+    if (!file) return;
+    const result = readPlanFile(await file.text(), calendarYear);
+    if ("error" in result) return setImportError(result.error);
+    setImportError("");
+    save(result.plan);
+  };
+
   const empty = plan !== null && plan.terms.length === 0;
   return (
     <>
@@ -61,13 +86,28 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                 : planSummary(planned.length, count("notMet"), count("manual")))}{" "}
             Saved in this browser only.
           </p>
+          {importError && (
+            <p role="alert" className={styles.error}>
+              {importError}
+            </p>
+          )}
         </div>
-        {/* #21 wires these up (export/import a plan file). */}
         <span className={styles.actions}>
-          <button type="button" className={styles.secondary}>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={importPlan}
+          />
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => fileInput.current?.click()}
+          >
             Import
           </button>
-          <button type="button" className={styles.primary}>
+          <button type="button" className={styles.primary} onClick={exportPlan}>
             Export plan
           </button>
         </span>
