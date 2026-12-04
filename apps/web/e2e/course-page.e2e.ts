@@ -59,15 +59,12 @@ test.describe("with JavaScript off", () => {
     await expect(prereqs.getByText(/Normally taken in the final year/)).toBeVisible();
   });
 
-  test("manual parts of a parsed rule are check-yourself lines next to checkable ones", async ({
-    page,
-  }) => {
+  test("a credit exclusion is its own line, checked like a prerequisite", async ({ page }) => {
     await page.goto("/courses/syn-340");
     const lines = page.getByRole("region", { name: "Prerequisites" }).getByRole("listitem");
     await expect(lines).toHaveCount(2);
     await expect(lines.nth(0)).toHaveText("SYN 202 with a B or better");
-    await expect(lines.nth(1)).toContainText("No credit for both SYN 340 and SYN 210");
-    await expect(lines.nth(1)).toContainText("Check yourself.");
+    await expect(lines.nth(1)).toHaveText("No credit for both SYN 340 and SYN 210");
   });
 
   // Copy rule: remind people about advisors once per page, not on every line.

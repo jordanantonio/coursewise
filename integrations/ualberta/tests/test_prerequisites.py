@@ -47,15 +47,42 @@ EXM = {"kind": "course", "code": "EXM 130"}
                 "of": [
                     SYN,
                     {
-                        "kind": "manual",
-                        "text": "Take earlier or at the same time: EXM 130 or EXM 135",
+                        "kind": "oneOf",
+                        "of": [
+                            EXM | {"concurrent": True},
+                            {"kind": "course", "code": "EXM 135", "concurrent": True},
+                        ],
                     },
                 ],
             },
         ),
         (
             "Pre- or co-requisites: EXM 130.",
-            {"kind": "manual", "text": "Take earlier or at the same time: EXM 130"},
+            EXM | {"concurrent": True},
+        ),
+        (
+            "Corequisite: third-year standing or EXM 130.",
+            {
+                "kind": "oneOf",
+                "of": [
+                    {"kind": "manual", "text": "Third-year standing"},
+                    EXM | {"concurrent": True},
+                ],
+            },
+        ),
+        (
+            # Coreq wording we can't parse is still one check-yourself line.
+            "Prerequisite: SYN 101. Corequisite: EXM 130 and 135 or SYN 102.",
+            {
+                "kind": "all",
+                "of": [
+                    SYN,
+                    {
+                        "kind": "manual",
+                        "text": "Take earlier or at the same time: EXM 130 and EXM 135 or SYN 102",
+                    },
+                ],
+            },
         ),
         (
             "SYN 101 or SY NX 210.",

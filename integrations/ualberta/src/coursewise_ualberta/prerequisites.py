@@ -38,14 +38,27 @@ def parse_prerequisite(wording: str) -> Rule | None:
 def _sentence(text: str) -> Rule | None:
     if m := COREQUISITE.fullmatch(text):
         rest = _expand_shorthand(m.group(1))
+        if rule := _requirements(rest):
+            return _concurrent(rule)
+        # Coreq wording we can't parse stays a line to check by hand, not a whole unparsed course.
         return {"kind": "manual", "text": f"Take earlier or at the same time: {rest}"}
     text = _expand_shorthand(re.sub(r"^Prerequisites?: ", "", text))
     if m := EXCLUSION.fullmatch(text):
-        return {
-            "kind": "manual",
-            "text": f"No credit for both {m.group(1)} and {m.group(4)}",
-        }
+        return {"kind": "exclusion", "codes": [m.group(1), m.group(4)]}
+    return _requirements(text)
+
+
+def _requirements(text: str) -> Rule | None:
     return _group("all", [_clause(part) for part in re.split(r", and |; ", text)])
+
+
+def _concurrent(rule: Rule) -> Rule:
+    """Marks every course in a corequisite rule as allowed in the same term."""
+    if rule["kind"] == "course":
+        return rule | {"concurrent": True}
+    if "of" in rule:
+        return rule | {"of": [_concurrent(r) for r in rule["of"]]}
+    return rule
 
 
 def _expand_shorthand(text: str) -> str:

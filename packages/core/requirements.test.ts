@@ -75,3 +75,22 @@ test("wording we couldn't parse is a single check-yourself line", () => {
     },
   ]);
 });
+
+test("corequisites and exclusions read as plain lines that can be checked", () => {
+  const coreq = { kind: "course", code: "EXM 130", concurrent: true } as const;
+  const lines = requirementLines(
+    course("…", {
+      kind: "all",
+      of: [
+        coreq,
+        { kind: "oneOf", of: [coreq, { ...coreq, code: "EXM 135" }] },
+        { kind: "exclusion", codes: ["SYN 340", "SYN 210"] },
+      ],
+    }),
+  );
+  expect(lines).toEqual([
+    { label: "EXM 130, earlier or in the same term", manual: null },
+    { label: "EXM 130 or EXM 135, earlier or in the same term", manual: null },
+    { label: "No credit for both SYN 340 and SYN 210", manual: null },
+  ]);
+});

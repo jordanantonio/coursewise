@@ -190,7 +190,7 @@
       "kind": "all",
       "of": [
         { "kind": "course", "code": "SYN 202", "minGrade": "B" },
-        { "kind": "manual", "text": "No credit for both SYN 340 and SYN 210" }
+        { "kind": "exclusion", "codes": ["SYN 340", "SYN 210"] }
       ]
     },
     "officialUrls": {

@@ -269,6 +269,49 @@ describe("checkCourse", () => {
   });
 });
 
+describe("corequisites and exclusions", () => {
+  const coreq = course("SYN 202", { kind: "course", code: "EXM 130", concurrent: true });
+  const exclusion = course("SYN 340", { kind: "exclusion", codes: ["SYN 340", "SYN 210"] });
+
+  test("a corequisite can be in the same term or earlier, not later", () => {
+    const same = plan({ term: fall26, status: "planned", courses: ["SYN 202", "EXM 130"] });
+    expect(checkCourse(coreq, same)[0]).toMatchObject({
+      state: "met",
+      detail: "EXM 130 is in your plan for the same term, Fall 2026.",
+    });
+    const later = plan(
+      { term: fall26, status: "planned", courses: ["SYN 202"] },
+      { term: winter27, status: "planned", courses: ["EXM 130"] },
+    );
+    expect(checkCourse(coreq, later)[0]?.state).toBe("notMet");
+  });
+
+  test("an added course can share a term with its corequisite", () => {
+    const p = plan({ term: fall26, status: "planned", courses: ["EXM 130"] });
+    const added = addCourse(p, { ...coreq, offered: ["Fall", "Winter"] } as Course);
+    expect(termOf(added, "SYN 202")).toEqual(fall26);
+  });
+
+  test("an excluded course in the plan is Not met, and moving can't fix it", () => {
+    const p = plan(
+      { term: fall26, status: "taken", courses: ["SYN 210"] },
+      { term: winter27, status: "planned", courses: ["SYN 340"] },
+    );
+    expect(checkCourse(exclusion, p)[0]).toMatchObject({
+      state: "notMet",
+      detail: "You took SYN 210 in Fall 2026. You can't get credit for both.",
+    });
+    expect(
+      termOrderFix(p, { ...exclusion, offered: ["Fall", "Winter"] } as Course),
+    ).toBeUndefined();
+    const without = plan({ term: winter27, status: "planned", courses: ["SYN 340"] });
+    expect(checkCourse(exclusion, without)[0]).toMatchObject({
+      state: "met",
+      detail: "SYN 210 isn't in your plan.",
+    });
+  });
+});
+
 describe("summarize", () => {
   const r = (state: ResultState) => ({ label: "", state, detail: "" });
 

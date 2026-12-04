@@ -9,7 +9,7 @@ export type TermSeason = "Fall" | "Winter" | "Spring" | "Summer";
 /**
  * Parsed rule tree. "manual" covers anything that can't be checked automatically.
  */
-export type PrereqRule = CourseRule | AllRule | OneOfRule | ManualRule;
+export type PrereqRule = CourseRule | AllRule | OneOfRule | ExclusionRule | ManualRule;
 
 /**
  * One course in one calendar year. Generated types come from here: edit this file, then run `pnpm gen:types`.
@@ -46,6 +46,10 @@ export interface CourseRule {
    * Makes the result "manual" once the course is covered.
    */
   minGrade?: string;
+  /**
+   * A corequisite: the course may also be taken in the same term.
+   */
+  concurrent?: true;
 }
 export interface AllRule {
   kind: "all";
@@ -60,6 +64,16 @@ export interface OneOfRule {
    * @minItems 1
    */
   of: [PrereqRule, ...PrereqRule[]];
+}
+/**
+ * Credit can't be obtained for more than one of these courses (the course itself is usually one of them).
+ */
+export interface ExclusionRule {
+  kind: "exclusion";
+  /**
+   * @minItems 2
+   */
+  codes: [string, string, ...string[]];
 }
 export interface ManualRule {
   kind: "manual";
