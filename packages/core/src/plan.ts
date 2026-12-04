@@ -226,3 +226,49 @@ export function isPlan(value: unknown): value is Plan {
     )
   );
 }
+
+/** The text of an exported plan file (pretty JSON, so a student can read it). */
+export const planFile = (plan: Plan) => `${JSON.stringify(plan, null, 2)}\n`;
+
+/**
+ * Reads an imported plan file, which is untrusted: returns the plan, or a plain error to show
+ * when the file can't be used (the current plan is then left as it is).
+ */
+export function readPlanFile(
+  text: string,
+  calendarYear: string,
+): { plan: Plan } | { error: string } {
+  const unchanged = "Nothing was imported, and your plan hasn't changed.";
+  let file: Partial<Plan> | null;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    file = null;
+  }
+  if (typeof file?.version === "number" && file.version > 1) {
+    return { error: `This plan was saved by a newer version of Coursewise. ${unchanged}` };
+  }
+  // Version 0: files from before the `version` field; otherwise the same shape as version 1.
+  const plan: unknown =
+    file?.constructor === Object && file.version === undefined ? { ...file, version: 1 } : file;
+  if (!isPlan(plan) || !followsPlanRules(plan)) {
+    return { error: `This file isn't a Coursewise plan, or it's damaged. ${unchanged}` };
+  }
+  if (plan.calendarYear !== calendarYear) {
+    return {
+      error: `This plan is for the ${plan.calendarYear} calendar, and Coursewise only has ${calendarYear} for now. ${unchanged}`,
+    };
+  }
+  return { plan };
+}
+
+/** What `isPlan` leaves out: terms in order, each once and not empty, each course once. */
+function followsPlanRules(plan: Plan) {
+  const codes = plan.terms.flatMap((t) => t.courses);
+  const orders = plan.terms.map((t) => termOrder(t.term));
+  return (
+    plan.terms.every((t) => t.courses.length > 0) &&
+    orders.every((order, i) => i === 0 || (orders[i - 1] ?? order) < order) &&
+    new Set(codes).size === codes.length
+  );
+}
