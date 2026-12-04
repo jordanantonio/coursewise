@@ -25,6 +25,7 @@ def parse_prerequisite(wording: str) -> Rule | None:
 
 
 def _sentence(text: str) -> Rule | None:
+    text = re.sub(r"^Prerequisites?: ", "", text)
     if m := EXCLUSION.fullmatch(text):
         return {
             "kind": "manual",
