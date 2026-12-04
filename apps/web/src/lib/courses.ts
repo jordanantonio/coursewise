@@ -1,8 +1,17 @@
 import type { Course } from "@coursewise/core";
 import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 
-// shortcut: synthetic fixtures only (validated in CI); real local data arrives with #14.
-export const courses = fixtures as Course[];
+// Real data from `uv run ualberta-fetch` (git-ignored, schema-validated when written), if a
+// contributor generated it. COURSEWISE_DATA=synthetic forces the fixtures (e2e tests).
+const [local] = Object.values(
+  import.meta.glob("../../../../integrations/ualberta/data/courses.json", {
+    eager: true,
+    import: "default",
+  }),
+);
+export const courses = (
+  local && process.env.COURSEWISE_DATA !== "synthetic" ? local : fixtures
+) as Course[];
 
 /** URL segment for a course page: "SYN 301" -> "syn-301". */
 export const courseSlug = (code: string) => code.toLowerCase().replaceAll(" ", "-");
