@@ -12,7 +12,9 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:types": "pnpm --filter @coursewise/core gen:types",
+    "test:e2e": "pnpm --filter @coursewise/web test:e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

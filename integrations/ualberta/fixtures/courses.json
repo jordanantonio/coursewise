@@ -1,0 +1,108 @@
+[
+  {
+    "code": "SYN 101",
+    "title": "Foundations of Synthesis",
+    "credits": 3,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": null,
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/syn-101",
+      "calendar": "https://calendar.example.edu/2026-27/syn-101"
+    }
+  },
+  {
+    "code": "SYN 201",
+    "title": "Intermediate Synthesis",
+    "credits": 3,
+    "offered": ["Fall"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "SYN 101.",
+    "rule": { "kind": "course", "code": "SYN 101" },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/syn-201",
+      "calendar": "https://calendar.example.edu/2026-27/syn-201"
+    }
+  },
+  {
+    "code": "SYN 301",
+    "title": "Applied Synthesis",
+    "credits": 3,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "SYN 201 with a minimum grade of C-, and one of EXM 130 or EXM 135.",
+    "rule": {
+      "kind": "all",
+      "of": [
+        { "kind": "course", "code": "SYN 201", "minGrade": "C-" },
+        {
+          "kind": "oneOf",
+          "of": [{ "kind": "course", "code": "EXM 130" }, { "kind": "course", "code": "EXM 135" }]
+        }
+      ]
+    },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/syn-301",
+      "calendar": "https://calendar.example.edu/2026-27/syn-301"
+    }
+  },
+  {
+    "code": "SYN 350",
+    "title": "Advanced Synthesis",
+    "credits": 3,
+    "offered": ["Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "SYN 301, or consent of the department.",
+    "rule": {
+      "kind": "oneOf",
+      "of": [
+        { "kind": "course", "code": "SYN 301" },
+        { "kind": "manual", "text": "Consent of the department" }
+      ]
+    },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/syn-350",
+      "calendar": "https://calendar.example.edu/2026-27/syn-350"
+    }
+  },
+  {
+    "code": "SYN 399",
+    "title": "Synthesis Project",
+    "credits": 6,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "Normally taken in the final year, after most SYN courses at the 300 level.",
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/syn-399",
+      "calendar": "https://calendar.example.edu/2026-27/syn-399"
+    }
+  },
+  {
+    "code": "EXM 130",
+    "title": "Examples in Practice",
+    "credits": 3,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": null,
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/exm-130",
+      "calendar": "https://calendar.example.edu/2026-27/exm-130"
+    }
+  },
+  {
+    "code": "EXM 135",
+    "title": "Examples in Theory",
+    "credits": 3,
+    "offered": ["Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": null,
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.edu/courses/exm-135",
+      "calendar": "https://calendar.example.edu/2026-27/exm-135"
+    }
+  }
+]

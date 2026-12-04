@@ -1,0 +1,77 @@
+import { expect, test } from "vitest";
+import { type Course, requirementLines } from "./src/index.ts";
+
+const course = (prerequisiteWording: string | null, rule: Course["rule"]) =>
+  ({ prerequisiteWording, rule }) as Course;
+
+test("no wording means no prerequisites", () => {
+  expect(requirementLines(course(null, null))).toEqual([]);
+});
+
+test("a single course is one line", () => {
+  expect(requirementLines(course("SYN 101.", { kind: "course", code: "SYN 101" }))).toEqual([
+    { label: "SYN 101", manual: null },
+  ]);
+});
+
+test("a top-level all splits into one line per requirement", () => {
+  const lines = requirementLines(
+    course("…", {
+      kind: "all",
+      of: [
+        { kind: "course", code: "SYN 201", minGrade: "C-" },
+        {
+          kind: "oneOf",
+          of: [
+            { kind: "course", code: "EXM 130" },
+            { kind: "course", code: "EXM 135" },
+          ],
+        },
+      ],
+    }),
+  );
+  expect(lines).toEqual([
+    { label: "SYN 201 with a C- or better", manual: null },
+    { label: "EXM 130 or EXM 135", manual: null },
+  ]);
+});
+
+test("longer choices and nested groups read as plain English", () => {
+  const lines = requirementLines(
+    course("…", {
+      kind: "oneOf",
+      of: [
+        {
+          kind: "all",
+          of: [
+            { kind: "course", code: "SYN 101" },
+            { kind: "course", code: "SYN 102" },
+          ],
+        },
+        { kind: "course", code: "EXM 130" },
+        { kind: "course", code: "EXM 135" },
+      ],
+    }),
+  );
+  expect(lines).toEqual([{ label: "One of: SYN 101 and SYN 102; EXM 130; EXM 135", manual: null }]);
+});
+
+test("a manual rule is a check-yourself line", () => {
+  expect(
+    requirementLines(course("…", { kind: "manual", text: "Consent of the department" })),
+  ).toEqual([
+    {
+      label: "Consent of the department",
+      manual: "We can't check this automatically. Confirm it with the department or an advisor.",
+    },
+  ]);
+});
+
+test("wording we couldn't parse is a single check-yourself line", () => {
+  expect(requirementLines(course("Normally taken in the final year.", null))).toEqual([
+    {
+      label: "Prerequisites in the official wording",
+      manual: "We couldn't turn this wording into a rule. Read the official wording below.",
+    },
+  ]);
+});

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Course",
+  "description": "One course in one calendar year. Generated types come from here: edit this file, then run `pnpm gen:types`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "code",
+    "title",
+    "credits",
+    "offered",
+    "calendarYear",
+    "prerequisiteWording",
+    "rule",
+    "officialUrls"
+  ],
+  "properties": {
+    "code": { "type": "string", "minLength": 1, "description": "e.g. \"SYN 301\"" },
+    "title": { "type": "string", "minLength": 1 },
+    "credits": { "type": "number", "minimum": 0 },
+    "offered": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/TermSeason" }
+    },
+    "calendarYear": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}$",
+      "description": "Every rule belongs to one calendar year, e.g. \"2026-27\"."
+    },
+    "prerequisiteWording": {
+      "type": ["string", "null"],
+      "description": "Official prerequisite text, shown verbatim. null = none listed."
+    },
+    "rule": {
+      "description": "Parsed rule. null when there is no wording, or the wording can't be parsed.",
+      "oneOf": [{ "$ref": "#/$defs/PrereqRule" }, { "type": "null" }]
+    },
+    "officialUrls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["catalogue", "calendar"],
+      "properties": {
+        "catalogue": { "type": "string", "pattern": "^https://" },
+        "calendar": { "type": "string", "pattern": "^https://" }
+      }
+    }
+  },
+  "$defs": {
+    "TermSeason": { "title": "TermSeason", "enum": ["Fall", "Winter", "Spring", "Summer"] },
+    "PrereqRule": {
+      "title": "PrereqRule",
+      "description": "Parsed rule tree. \"manual\" covers anything that can't be checked automatically.",
+      "oneOf": [
+        {
+          "title": "CourseRule",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "code"],
+          "properties": {
+            "kind": { "const": "course" },
+            "code": { "type": "string", "minLength": 1 },
+            "minGrade": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Makes the result \"manual\" once the course is covered."
+            }
+          }
+        },
+        {
+          "title": "AllRule",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "of"],
+          "properties": {
+            "kind": { "const": "all" },
+            "of": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PrereqRule" } }
+          }
+        },
+        {
+          "title": "OneOfRule",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "of"],
+          "properties": {
+            "kind": { "const": "oneOf" },
+            "of": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PrereqRule" } }
+          }
+        },
+        {
+          "title": "ManualRule",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "text"],
+          "properties": {
+            "kind": { "const": "manual" },
+            "text": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}

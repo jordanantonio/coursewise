@@ -22,7 +22,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # Includes the generated-types drift check and Ajv validation of fixtures.
       - run: pnpm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @coursewise/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
 
   python:
     runs-on: ubuntu-latest
@@ -33,4 +47,5 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
+      # Includes jsonschema validation of fixtures.
       - run: uv run pytest

@@ -31,11 +31,13 @@ const takedownUrl =
         </span>
       </header>
 
-      <section class="title-tile">
-        <slot name="title" />
-      </section>
+      <main>
+        <section class="title-tile">
+          <slot name="title" />
+        </section>
 
-      <slot />
+        <slot />
+      </main>
 
       <footer>
         <span class="footer-name">coursewise</span>
@@ -117,6 +119,11 @@ const takedownUrl =
   }
   .calendar button:hover {
     background: var(--cw-bg);
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cw-page-pad);
   }
   .title-tile {
     background: var(--cw-surface);

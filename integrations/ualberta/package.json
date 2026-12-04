@@ -1,5 +1,12 @@
 {
   "name": "@coursewise/ualberta",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "@coursewise/core": "workspace:*",
+    "ajv": "^8.20.0"
+  },
+  "exports": {
+    "./fixtures/courses.json": "./fixtures/courses.json"
+  }
 }

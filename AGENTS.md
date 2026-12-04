@@ -10,7 +10,9 @@ Coursewise is an open-source academic planning tool (course search, prerequisite
 
 - `packages/core` (`@coursewise/core`): university-agnostic planning logic. Biome fails if it imports from an integration or the web app.
 - `integrations/ualberta` (`@coursewise/ualberta`, Python `coursewise-ualberta`): University of Alberta integration. Python fetch code lives in `src/coursewise_ualberta/`, tests in `tests/`.
-- `apps/web` (`@coursewise/web`): Astro + React site. The page shell (nav bar, title tile, footer) is `src/layouts/Page.astro`. Design tokens (`src/styles/tokens.css`, `tokens.json`) and icons (`src/icons/`) are copied verbatim from the v6 design handoff and excluded from Biome.
+- Data format: JSON Schema at `packages/core/schema/course.schema.json` is the source of truth (ADR-0002). Types in `packages/core/src/course.generated.ts` are generated: don't edit them; `pnpm test` fails when they are stale.
+- Synthetic fixtures: `integrations/ualberta/fixtures/courses.json`, validated by Ajv (`pnpm test`) and `jsonschema` (`uv run pytest`). Real data goes only in the git-ignored `integrations/ualberta/data/`.
+- `apps/web` (`@coursewise/web`): Astro + React site. The page shell (nav bar, title tile, footer) is `src/layouts/Page.astro`. Course pages: `src/pages/courses/[code].astro` (`/courses/syn-301`). Design tokens (`src/styles/tokens.css`, `tokens.json`) and icons (`src/icons/`) are copied verbatim from the v6 design handoff and excluded from Biome.
 
 Pinned versions: Node 26 (`.nvmrc`), Python 3.14 (`.python-version`), pnpm 12.25.1 (`packageManager` in `package.json`).
 
@@ -18,17 +20,19 @@ Pinned versions: Node 26 (`.nvmrc`), Python 3.14 (`.python-version`), pnpm 12.25
 
 Setup: `pnpm install` and `uv sync`.
 
-| Task                                         | Command                                                                                 |
-| -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Dev server                                   | `pnpm dev`                                                                              |
-| Build site                                   | `pnpm build`                                                                            |
-| Lint and format check (TS, Astro, JSON, CSS) | `pnpm lint` (fix with `pnpm format`)                                                    |
-| Typecheck                                    | `pnpm typecheck`                                                                        |
-| TS tests                                     | `pnpm test`                                                                             |
-| One TS test file / test name                 | `pnpm test packages/core/boundaries.test.ts` / `pnpm test -t "core can import"`         |
-| Python lint and format check                 | `uv run ruff check` and `uv run ruff format --check`                                    |
-| Python tests                                 | `uv run pytest`                                                                         |
-| One Python test                              | `uv run pytest integrations/ualberta/tests/test_package.py::test_package_is_importable` |
+| Task                                         | Command                                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Dev server                                   | `pnpm dev`                                                                                     |
+| Build site                                   | `pnpm build`                                                                                   |
+| Lint and format check (TS, Astro, JSON, CSS) | `pnpm lint` (fix with `pnpm format`)                                                           |
+| Typecheck                                    | `pnpm typecheck`                                                                               |
+| TS tests                                     | `pnpm test`                                                                                    |
+| One TS test file / test name                 | `pnpm test packages/core/boundaries.test.ts` / `pnpm test -t "core can import"`                |
+| Regenerate TS types after editing the schema | `pnpm gen:types`                                                                               |
+| E2E (Playwright, Chromium, builds the site)  | `pnpm test:e2e` (first time: `pnpm --filter @coursewise/web exec playwright install chromium`) |
+| Python lint and format check                 | `uv run ruff check` and `uv run ruff format --check`                                           |
+| Python tests                                 | `uv run pytest`                                                                                |
+| One Python test                              | `uv run pytest integrations/ualberta/tests/test_package.py::test_package_is_importable`        |
 
 CI (`.github/workflows/ci.yml`) runs all of the checks above on every PR.
 
