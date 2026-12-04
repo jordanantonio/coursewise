@@ -14,6 +14,11 @@ CALENDAR_CATOID = {"2026-27": 69}
 REQUISITE = re.compile(
     r"^(pre-?\s?requisites?|pre- or co-?requisites?|co-?requisites?)\s*:", re.IGNORECASE
 )
+# Listed abbreviations and initials suppress a break even at the end of a sentence.
+SENTENCE_BREAK = re.compile(
+    r"(?<=\.)(?<!\b[A-Z]\.)(?<!\b(?i:st|no)\.)(?<!\b(?i:e\.g|i\.e|etc)\.)"
+    r"(?<!\b(?i:dept|ph\.d)\.)(?<!\b(?i:approx)\.)\s+(?=[A-Z])"
+)
 
 
 class _Page(HTMLParser):
@@ -60,9 +65,7 @@ def course_urls(subject_html: str, base: str) -> list[str]:
 
 def prerequisite_wording(description: str) -> str | None:
     """Every requisite sentence, verbatim; None when none is listed."""
-    # shortcut: splits on ". " + capital, so "consent of Dept. Head" ends early; the official
-    # wording link sits beside it. Revisit if #16's parser trips on cut sentences.
-    sentences = re.split(r"(?<=\.)\s+(?=[A-Z])", " ".join(description.split()))
+    sentences = SENTENCE_BREAK.split(" ".join(description.split()))
     wording = " ".join(s for s in sentences if REQUISITE.match(s))
     return wording or None
 

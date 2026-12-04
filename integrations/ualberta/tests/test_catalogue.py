@@ -1,3 +1,4 @@
+import pytest
 from coursewise_ualberta.catalogue import (
     course_page,
     course_urls,
@@ -110,6 +111,31 @@ def test_prerequisite_wording_keeps_every_requisite_sentence_verbatim():
     )
     assert prerequisite_wording(description) == (
         "Prerequisites: SYN 101 and one of EXM 130 or EXM 135. Corequisite: SYN 210."
+    )
+
+
+@pytest.mark.parametrize(
+    "prerequisite",
+    [
+        "SYN 101 or consent of the Dept. Head",
+        "An introductory course, e.g. SYN 101",
+        "An introductory course, i.e. SYN 101",
+        "One of SYN 101, SYN 102, etc. AND instructor approval",
+        "Approx. Ten hours of practice",
+        "Approval from the Ph.D. Program Director",
+        "A certificate from St. Example College",
+        "Approval under Policy No. Seven",
+        "Approval from A. Example",
+    ],
+)
+def test_prerequisite_wording_keeps_abbreviations_within_a_sentence(prerequisite):
+    wording = f"Prerequisite: {prerequisite}. Corequisite: SYN 210."
+    assert prerequisite_wording(f"{wording} Credit is limited.") == wording
+
+
+def test_prerequisite_wording_still_splits_sentences():
+    assert prerequisite_wording("Prerequisite: SYN 101. Credit is limited.") == (
+        "Prerequisite: SYN 101."
     )
 
 
