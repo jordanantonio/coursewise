@@ -53,6 +53,18 @@ test("adding a prerequisite on Courses updates the result and persists", async (
   await expect(row(page, "SYN 201")).toContainText("Not met");
 });
 
+test("the nav's My plan link counts the courses in the plan", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await page.goto("/?q=syn 101");
+  await expect(nav.getByRole("link", { name: "My plan", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add SYN 101 to my plan" }).click();
+  await expect(nav.getByRole("link", { name: "My plan, 1 course" })).toContainText("1");
+  await page.goto("/courses/syn-201");
+  await page.getByRole("button", { name: "Add to my plan: SYN 201" }).click();
+  await expect(nav.getByRole("link", { name: "My plan, 2 courses" })).toBeVisible();
+  await noAxeViolations(page);
+});
+
 test("the course page checks against the plan and toggles the course", async ({ page }) => {
   await page.goto("/courses/syn-201");
   const prereqs = page.getByRole("region", { name: "Prerequisites, checked against your plan" });
