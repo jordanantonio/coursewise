@@ -25,13 +25,25 @@ def parse_prerequisite(wording: str) -> Rule | None:
 
 
 def _sentence(text: str) -> Rule | None:
-    text = re.sub(r"^Prerequisites?: ", "", text)
+    text = _expand_shorthand(re.sub(r"^Prerequisites?: ", "", text))
     if m := EXCLUSION.fullmatch(text):
         return {
             "kind": "manual",
             "text": f"No credit for both {m.group(1)} and {m.group(4)}",
         }
     return _group("all", [_clause(part) for part in re.split(r", and |; ", text)])
+
+
+def _expand_shorthand(text: str) -> str:
+    """'SYN 101, 102' -> 'SYN 101, SYN 102': a bare number reuses the last subject named."""
+    subject = None
+
+    def expand(m: re.Match) -> str:
+        nonlocal subject
+        subject = m.group(1) or subject
+        return f"{subject} {m.group(2)}" if subject else m.group(2)
+
+    return re.sub(r"\b(?:([A-Z]{2,6}) )?(\d{3}[A-Z]?)\b", expand, text)
 
 
 def _clause(text: str) -> Rule | None:

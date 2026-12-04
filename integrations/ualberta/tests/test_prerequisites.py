@@ -28,6 +28,10 @@ EXM = {"kind": "course", "code": "EXM 130"}
     [
         ("Prerequisite: SYN 101.", SYN),
         ("Prerequisites: SYN 101 and EXM 130.", {"kind": "all", "of": [SYN, EXM]}),
+        (
+            "SYN 101, 102 or EXM 130.",
+            {"kind": "oneOf", "of": [SYN, {"kind": "course", "code": "SYN 102"}, EXM]},
+        ),
     ],
 )
 def test_catalogue_wording_shapes(wording, rule):
