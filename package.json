@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @coursewise/web dev",
     "build": "pnpm --filter @coursewise/web build",
+    "fetch:data": "node apps/web/scripts/fetch-data-bundle.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "pnpm -r typecheck",
