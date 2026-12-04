@@ -1,0 +1,183 @@
+---
+// Course page per the v6 handoff. Static HTML: fully readable with JavaScript off.
+import { type Course, requirementLines } from "@coursewise/core";
+import { RequirementLines } from "../../components/RequirementLines.tsx";
+import chevronLeft from "../../icons/chevron-left.svg?raw";
+import external from "../../icons/external.svg?raw";
+import Page from "../../layouts/Page.astro";
+import { calendarLabel, courseFacts, courseSlug, courses } from "../../lib/courses.ts";
+
+export function getStaticPaths() {
+  return courses.map((course) => ({
+    params: { code: courseSlug(course.code) },
+    props: { course },
+  }));
+}
+
+const { course } = Astro.props as { course: Course };
+const calendar = `${calendarLabel(course.calendarYear)} calendar`;
+const moreLinks = [
+  {
+    href: course.officialUrls.catalogue,
+    label: "Full description",
+    hint: "In the official catalogue",
+  },
+  { href: course.officialUrls.calendar, label: "Calendar entry", hint: `In the ${calendar}` },
+];
+---
+
+<Page title={`${course.code} ${course.title}`} current="courses">
+  <Fragment slot="title">
+    <div class="title">
+      <a class="back" href="/"><span aria-hidden="true" set:html={chevronLeft} />Courses</a>
+      <h1><span class="code">{course.code}</span> <span>{course.title}</span></h1>
+      <p class="facts">{courseFacts(course)}</p>
+    </div>
+  </Fragment>
+
+  <div class="body">
+    <section class="tile main" aria-labelledby="prereq-heading">
+      <h2 id="prereq-heading">Prerequisites</h2>
+      <RequirementLines lines={requirementLines(course)} />
+      {
+        course.prerequisiteWording !== null && (
+          <div class="wording">
+            <span class="wording-label">Official wording</span>
+            <span>“{course.prerequisiteWording}”</span>
+            <a href={course.officialUrls.calendar}>See it in the {calendar}</a>
+          </div>
+        )
+      }
+    </section>
+
+    <aside class="tile side" aria-labelledby="more-heading">
+      <h2 id="more-heading">More about this course</h2>
+      <ul>
+        {
+          moreLinks.map(({ href, label, hint }) => (
+            <li>
+              <a class="row" href={href}>
+                <span class="row-text">
+                  <strong>{label}</strong>
+                  <span class="hint">{hint}</span>
+                </span>
+                <span aria-hidden="true" set:html={external} />
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </aside>
+  </div>
+</Page>
+
+<style>
+  .title {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .back {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--cw-text-2);
+    text-decoration: none;
+  }
+  .back :global(svg) {
+    width: 12px;
+    height: 12px;
+  }
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+  .code {
+    font-weight: 600;
+  }
+  .facts {
+    margin: 0;
+    color: var(--cw-text-2);
+  }
+  .body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cw-page-pad);
+    align-items: flex-start;
+  }
+  .tile {
+    background: var(--cw-surface);
+    border-radius: var(--cw-radius-tile);
+    box-sizing: border-box;
+  }
+  .main {
+    flex: 999 1 560px;
+    min-width: 0;
+    padding: 24px 32px 20px;
+  }
+  .side {
+    flex: 1 1 360px;
+    max-width: var(--cw-side-width);
+    padding: 24px 28px 12px;
+  }
+  h2 {
+    margin: 0 0 8px;
+    font: var(--cw-text-tile-title);
+  }
+  .wording {
+    margin-top: 4px;
+    padding: 16px 18px;
+    border-radius: var(--cw-radius-row);
+    background: var(--cw-surface-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .wording-label {
+    font: var(--cw-text-label);
+    color: var(--cw-text-2);
+  }
+  .wording a {
+    align-self: flex-start;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--cw-link);
+  }
+  ul {
+    list-style: none;
+    margin: 0 -8px;
+    padding: 0;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 0 8px;
+    border-top: 1px solid var(--cw-divider);
+    border-radius: var(--cw-radius-row);
+    text-decoration: none;
+    transition: background-color var(--cw-ease);
+  }
+  .row:hover {
+    background: var(--cw-row-hover);
+  }
+  .row-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .row strong {
+    font-weight: 600;
+  }
+  .hint {
+    font-size: 14px;
+    color: var(--cw-text-2);
+  }
+</style>
