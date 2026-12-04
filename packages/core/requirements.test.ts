@@ -62,7 +62,7 @@ test("a manual rule is a check-yourself line", () => {
   ).toEqual([
     {
       label: "Consent of the department",
-      manual: "We can't check this automatically. Confirm it with the department or an advisor.",
+      manual: "We can't check this automatically. Check it against the official wording.",
     },
   ]);
 });

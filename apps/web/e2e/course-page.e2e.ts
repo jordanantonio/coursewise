@@ -69,6 +69,15 @@ test.describe("with JavaScript off", () => {
     await expect(lines.nth(1)).toContainText("Check yourself.");
   });
 
+  // Copy rule: remind people about advisors once per page, not on every line.
+  test("the advisor reminder is in the footer, not on each line", async ({ page }) => {
+    await page.goto("/courses/syn-340");
+    await expect(page.getByRole("contentinfo")).toContainText("academic advisor");
+    await expect(page.getByRole("region", { name: "Prerequisites" })).not.toContainText(
+      /advisor/i,
+    );
+  });
+
   // Copy rule: results describe the written rules only.
   for (const { code } of courses) {
     test(`${code} never claims the student is eligible`, async ({ page }) => {

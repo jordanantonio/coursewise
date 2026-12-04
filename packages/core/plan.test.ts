@@ -133,7 +133,7 @@ describe("checkCourse", () => {
       {
         label: "Consent of the department",
         state: "manual",
-        detail: "We can't check this automatically. Confirm it with the department or an advisor.",
+        detail: "We can't check this automatically. Check it against the official wording.",
       },
     ]);
   });
