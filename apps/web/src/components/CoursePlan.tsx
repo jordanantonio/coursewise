@@ -31,7 +31,6 @@ export function PlanStatus({ course }: CourseProps) {
   const [plan, save] = usePlan(course.calendarYear);
   if (!plan) return null;
   const term = termOf(plan, course.code);
-  // #20: add an "Open my plan" link next to this once /plan exists.
   return (
     <div className={styles.status}>
       {term && (
@@ -40,6 +39,11 @@ export function PlanStatus({ course }: CourseProps) {
         </span>
       )}
       <PlanToggle course={course} plan={plan} save={save} />
+      {term && (
+        <a className={styles.open} href="/plan">
+          Open my plan
+        </a>
+      )}
     </div>
   );
 }

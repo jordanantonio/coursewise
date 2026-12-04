@@ -1,0 +1,105 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+// Synthetic fixtures: SYN 201 (Fall only) needs SYN 101; SYN 202 needs SYN 101 and EXM 130;
+// SYN 399's wording couldn't be parsed, so it's Check yourself.
+const plan = {
+  version: 1,
+  calendarYear: "2026-27",
+  terms: [
+    { term: { season: "Fall", year: 2025 }, status: "taken", courses: ["EXM 130"] },
+    { term: { season: "Fall", year: 2026 }, status: "planned", courses: ["SYN 101", "SYN 201"] },
+    { term: { season: "Winter", year: 2027 }, status: "planned", courses: ["SYN 202", "SYN 399"] },
+  ],
+};
+
+async function openPlan(page: Page, saved: unknown) {
+  await page.goto("/plan");
+  await page.evaluate((p) => localStorage.setItem("coursewise:plan", JSON.stringify(p)), saved);
+  await page.reload();
+}
+
+async function noAxeViolations(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+}
+
+const needsALook = (page: Page) => page.getByRole("region", { name: /^Needs a look/ });
+const byTerm = (page: Page) => page.getByRole("complementary", { name: "By term" });
+
+test("a Not met course moves to the next term it's offered and the issue clears", async ({
+  page,
+}) => {
+  await openPlan(page, plan);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My plan");
+  await expect(
+    page.getByText("4 courses planned. 1 isn't met yet and 1 needs a manual check."),
+  ).toBeVisible();
+  await expect(page.getByText("Saved in this browser only.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export plan" })).toBeVisible();
+
+  const issues = needsALook(page).getByRole("listitem");
+  await expect(issues).toHaveCount(2);
+  // Not met first.
+  await expect(issues.first()).toContainText("SYN 201");
+  await expect(issues.first()).toContainText(
+    "Not met. SYN 101 is also in Fall 2026. It has to come first.",
+  );
+  await expect(issues.nth(1)).toContainText("SYN 399");
+  await expect(byTerm(page).getByRole("img", { name: "Not met" })).toHaveCount(1);
+  await noAxeViolations(page);
+
+  const move = page.getByRole("button", { name: "Move to Fall 2027" });
+  await move.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("4 courses planned. 1 needs a manual check.")).toBeVisible();
+  await expect(issues).toHaveCount(1);
+  await expect(issues.first()).toContainText("SYN 399");
+  await expect(needsALook(page).getByRole("heading")).toBeFocused();
+  await expect(byTerm(page).getByRole("heading", { name: /Fall 2027/ })).toBeVisible();
+  await expect(byTerm(page).getByRole("img", { name: "Not met" })).toHaveCount(0);
+  await noAxeViolations(page);
+
+  // Saved: still fixed after a reload.
+  await page.reload();
+  await expect(page.getByText("4 courses planned. 1 needs a manual check.")).toBeVisible();
+});
+
+test("a Check yourself course links to its rule", async ({ page }) => {
+  await openPlan(page, plan);
+  const issue = needsALook(page).getByRole("listitem").filter({ hasText: "SYN 399" });
+  await expect(issue).toContainText("Check yourself.");
+  await issue.getByRole("link", { name: "See the rule" }).click();
+  await expect(page).toHaveURL(/\/courses\/syn-399$/);
+  await expect(page.getByRole("link", { name: "Open my plan" })).toHaveAttribute("href", "/plan");
+});
+
+test("By term lists each term with Done or Planned and links to adding a course", async ({
+  page,
+}) => {
+  await openPlan(page, plan);
+  const panel = byTerm(page);
+  await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
+    "Fall 2025 Done",
+    "Fall 2026 Planned",
+    "Winter 2027 Planned",
+  ]);
+  await expect(panel.getByRole("link", { name: "+ Add a course" })).toHaveCount(2);
+  await expect(panel.getByRole("link", { name: /EXM 130/ })).toContainText("Done");
+  await expect(panel.getByRole("img", { name: "Check yourself" })).toHaveCount(1);
+});
+
+test("nothing needs a look, and an empty plan", async ({ page }) => {
+  await openPlan(page, {
+    ...plan,
+    terms: [{ term: { season: "Fall", year: 2026 }, status: "planned", courses: ["SYN 101"] }],
+  });
+  await expect(page.getByText("1 course planned.")).toBeVisible();
+  await expect(needsALook(page)).toContainText("Nothing needs a look right now.");
+
+  await openPlan(page, { ...plan, terms: [] });
+  await expect(page.getByText("No courses in your plan yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Find a course" })).toHaveAttribute("href", "/");
+  await noAxeViolations(page);
+});

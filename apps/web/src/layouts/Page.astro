@@ -40,9 +40,14 @@ const takedownUrl =
       </header>
 
       <main>
-        <section class="title-tile">
-          <slot name="title" />
-        </section>
+        {/* My plan's island renders its own title tile. */}
+        {
+          Astro.slots.has("title") && (
+            <section class="title-tile">
+              <slot name="title" />
+            </section>
+          )
+        }
 
         <slot />
       </main>

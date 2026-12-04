@@ -5,6 +5,7 @@ export {
   emptyPlan,
   isPlan,
   type Plan,
+  planSummary,
   type RequirementResult,
   type ResultState,
   removeCourse,
@@ -12,6 +13,7 @@ export {
   type Term,
   termLabel,
   termOf,
+  termOrderFix,
 } from "./plan.ts";
 export { type RequirementLine, requirementLines } from "./requirements.ts";
 export { searchCourses } from "./search.ts";
