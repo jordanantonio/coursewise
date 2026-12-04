@@ -7,6 +7,9 @@ export interface RequirementLine {
   manual: string | null;
 }
 
+export const manualReason =
+  "We can't check this automatically. Confirm it with the department or an advisor.";
+
 /** Plain-language requirement lines for a course: one per top-level requirement. */
 export function requirementLines(course: Pick<Course, "prerequisiteWording" | "rule">) {
   const { prerequisiteWording, rule } = course;
@@ -23,10 +26,7 @@ export function requirementLines(course: Pick<Course, "prerequisiteWording" | "r
   return top.map(
     (r): RequirementLine => ({
       label: describe(r),
-      manual:
-        r.kind === "manual"
-          ? "We can't check this automatically. Confirm it with the department or an advisor."
-          : null,
+      manual: r.kind === "manual" ? manualReason : null,
     }),
   );
 }

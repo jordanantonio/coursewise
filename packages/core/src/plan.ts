@@ -1,0 +1,203 @@
+import type { Course, PrereqRule, TermSeason } from "./course.generated.ts";
+import { manualReason, requirementLines } from "./requirements.ts";
+
+/** "Winter 2027" = { season: "Winter", year: 2027 } */
+export interface Term {
+  season: TermSeason;
+  year: number;
+}
+
+/**
+ * A student's plan for one calendar year, stored only in the browser.
+ * Same shape as the handoff's export file, so #20 can export it as is.
+ */
+export interface Plan {
+  /** Bump on format changes; loading must migrate older versions. */
+  version: 1;
+  /** e.g. "2026-27": the calendar whose rules the plan is checked against. */
+  calendarYear: string;
+  /** Sorted by term, one entry per term, no empty terms. */
+  terms: { term: Term; status: "taken" | "planned"; courses: string[] }[];
+}
+
+export type ResultState = "met" | "notMet" | "manual";
+
+/** One line under "Prerequisites, checked against your plan". */
+export interface RequirementResult {
+  label: string;
+  state: ResultState;
+  /** Plain reason naming the course that satisfies it, or what's missing. */
+  detail: string;
+}
+
+export const termLabel = (term: Term) => `${term.season} ${term.year}`;
+
+const seasons: TermSeason[] = ["Winter", "Spring", "Summer", "Fall"];
+/** Sortable number for a term: Winter 2027 comes after Fall 2026. */
+export const termOrder = (term: Term) => term.year * 4 + seasons.indexOf(term.season);
+
+/** The plan entry holding a course, earliest term first. */
+const findEntry = (plan: Plan, code: string) =>
+  plan.terms
+    .filter((t) => t.courses.includes(code))
+    .toSorted((a, b) => termOrder(a.term) - termOrder(b.term))[0];
+
+/** Checks each top-level requirement of a course against a plan. */
+export function checkCourse(
+  course: Pick<Course, "code" | "prerequisiteWording" | "rule">,
+  plan: Plan,
+): RequirementResult[] {
+  const lines = requirementLines(course);
+  const { rule } = course;
+  if (rule === null) {
+    return lines.map((line) => ({ label: line.label, state: "manual", detail: line.manual ?? "" }));
+  }
+  const own = findEntry(plan, course.code);
+  // A course not in the plan yet can use anything in the plan.
+  const before = own ? termOrder(own.term) : Number.POSITIVE_INFINITY;
+  const top = rule.kind === "all" ? rule.of : [rule];
+  return top.map((r, i) => {
+    const { state, detail } = evaluate(r, plan, before);
+    return { label: lines[i]?.label ?? "", state, detail };
+  });
+}
+
+const rank: Record<ResultState, number> = { met: 0, manual: 1, notMet: 2 };
+
+/** A result plus, when it is not met only because courses are absent, which ones. */
+type Check = Omit<RequirementResult, "label"> & { missing?: string[] };
+
+function evaluate(rule: PrereqRule, plan: Plan, before: number): Check {
+  switch (rule.kind) {
+    case "manual":
+      return { state: "manual", detail: manualReason };
+    case "course":
+      return evaluateCourse(rule, plan, before);
+    case "oneOf": {
+      const checks = rule.of.map((r) => evaluate(r, plan, before));
+      const best = Math.min(...checks.map((c) => rank[c.state]));
+      // Prefer a reason the student can act on (term order) over "not in your plan".
+      const pick = checks.find((c) => rank[c.state] === best && !c.missing);
+      if (pick) return pick;
+      const missing = checks.flatMap((c) => c.missing ?? []);
+      return {
+        state: "notMet",
+        detail: `None of these is in your plan: ${missing.join(", ")}.`,
+        missing,
+      };
+    }
+    case "all": {
+      const checks = rule.of.map((r) => evaluate(r, plan, before));
+      const worst = Math.max(...checks.map((c) => rank[c.state]));
+      const shown = checks.filter((c) => rank[c.state] === worst);
+      const state = shown[0]?.state ?? "met";
+      const detail = shown.map((c) => c.detail).join(" ");
+      return shown.every((c) => c.missing)
+        ? { state, detail, missing: shown.flatMap((c) => c.missing ?? []) }
+        : { state, detail };
+    }
+  }
+}
+
+function evaluateCourse(
+  rule: Extract<PrereqRule, { kind: "course" }>,
+  plan: Plan,
+  before: number,
+): Check {
+  const entry = findEntry(plan, rule.code);
+  if (!entry) {
+    return { state: "notMet", detail: `${rule.code} isn't in your plan.`, missing: [rule.code] };
+  }
+  const when = termLabel(entry.term);
+  const order = termOrder(entry.term);
+  if (order >= before) {
+    const where = order === before ? `also in ${when}` : `in ${when}, after this course`;
+    return { state: "notMet", detail: `${rule.code} is ${where}. It has to come first.` };
+  }
+  const taken = entry.status === "taken";
+  const found = taken
+    ? `You took ${rule.code} in ${when}`
+    : `${rule.code} is in your plan for ${when}`;
+  if (!rule.minGrade) return { state: "met", detail: `${found}.` };
+  const check = taken
+    ? `Check you got a ${rule.minGrade} or better.`
+    : `Check for a ${rule.minGrade} or better once your marks are out.`;
+  return { state: "manual", detail: `${found}, but we can't see grades. ${check}` };
+}
+
+/** A course's overall result: the worst of its requirements, or "none" with no prerequisites. */
+export function summarize(results: RequirementResult[]): ResultState | "none" {
+  if (results.length === 0) return "none";
+  return results.reduce<ResultState>((w, r) => (rank[r.state] > rank[w] ? r.state : w), "met");
+}
+
+export const emptyPlan = (calendarYear: string): Plan => ({ version: 1, calendarYear, terms: [] });
+
+/** The earliest term a course is in, if it's in the plan. */
+export const termOf = (plan: Plan, code: string) => findEntry(plan, code)?.term;
+
+const termAt = (order: number): Term => ({
+  season: seasons[order % 4] as TermSeason,
+  year: Math.floor(order / 4),
+});
+
+const ruleCodes = (rule: PrereqRule | null): string[] =>
+  rule === null || rule.kind === "manual"
+    ? []
+    : rule.kind === "course"
+      ? [rule.code]
+      : rule.of.flatMap(ruleCodes);
+
+/**
+ * Adds a course as planned, in the first term it's offered that starts at the calendar year's
+ * Fall and comes after every prerequisite already in the plan. #20 lets students move it.
+ */
+export function addCourse(plan: Plan, course: Pick<Course, "code" | "offered" | "rule">): Plan {
+  if (termOf(plan, course.code)) return plan;
+  const start = termOrder({ season: "Fall", year: Number.parseInt(plan.calendarYear, 10) });
+  const after = Math.max(
+    start - 1,
+    ...ruleCodes(course.rule).map((code) => {
+      const term = termOf(plan, code);
+      return term ? termOrder(term) : start - 1;
+    }),
+  );
+  let order = after + 1;
+  // Bounded: a course offered in no term (empty list) lands in the first candidate term.
+  while (order < after + 5 && !course.offered.includes(termAt(order).season)) order++;
+  if (order === after + 5) order = after + 1;
+  const term = termAt(order);
+  const existing = plan.terms.find((t) => termOrder(t.term) === order);
+  const terms = existing
+    ? plan.terms.map((t) => (t === existing ? { ...t, courses: [...t.courses, course.code] } : t))
+    : [...plan.terms, { term, status: "planned" as const, courses: [course.code] }].toSorted(
+        (a, b) => termOrder(a.term) - termOrder(b.term),
+      );
+  return { ...plan, terms };
+}
+
+/** Removes a course from every term, dropping terms left empty. */
+export function removeCourse(plan: Plan, code: string): Plan {
+  const terms = plan.terms
+    .map((t) => ({ ...t, courses: t.courses.filter((c) => c !== code) }))
+    .filter((t) => t.courses.length > 0);
+  return { ...plan, terms };
+}
+
+/** Checks a value read from storage or a file before it is used as a plan. */
+export function isPlan(value: unknown): value is Plan {
+  const plan = value as Plan | null;
+  return (
+    plan?.version === 1 &&
+    /^\d{4}-\d{2}$/.test(plan.calendarYear) &&
+    Array.isArray(plan.terms) &&
+    plan.terms.every(
+      (t) =>
+        seasons.includes(t?.term?.season) &&
+        Number.isInteger(t.term.year) &&
+        (t.status === "taken" || t.status === "planned") &&
+        Array.isArray(t.courses) &&
+        t.courses.every((c) => typeof c === "string"),
+    )
+  );
+}

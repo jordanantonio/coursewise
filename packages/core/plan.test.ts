@@ -1,0 +1,351 @@
+import { describe, expect, test } from "vitest";
+import {
+  addCourse,
+  type Course,
+  checkCourse,
+  emptyPlan,
+  isPlan,
+  type Plan,
+  type ResultState,
+  removeCourse,
+  summarize,
+  termOf,
+} from "./src/index.ts";
+
+const course = (code: string, rule: Course["rule"], wording: string | null = "…") =>
+  ({ code, rule, prerequisiteWording: rule === null ? wording : "…" }) as Course;
+
+const plan = (...terms: Plan["terms"]): Plan => ({ version: 1, calendarYear: "2026-27", terms });
+
+const fall26 = { season: "Fall", year: 2026 } as const;
+const winter27 = { season: "Winter", year: 2027 } as const;
+
+describe("checkCourse", () => {
+  test("a course taken earlier is met", () => {
+    const p = plan({ term: { season: "Fall", year: 2025 }, status: "taken", courses: ["SYN 101"] });
+    expect(checkCourse(course("SYN 201", { kind: "course", code: "SYN 101" }), p)).toEqual([
+      { label: "SYN 101", state: "met", detail: "You took SYN 101 in Fall 2025." },
+    ]);
+  });
+
+  test("a course planned for an earlier term is met", () => {
+    const p = plan({ term: fall26, status: "planned", courses: ["SYN 101"] });
+    expect(checkCourse(course("SYN 201", { kind: "course", code: "SYN 101" }), p)).toEqual([
+      { label: "SYN 101", state: "met", detail: "SYN 101 is in your plan for Fall 2026." },
+    ]);
+  });
+
+  test("a course missing from the plan is not met", () => {
+    expect(checkCourse(course("SYN 201", { kind: "course", code: "SYN 101" }), plan())).toEqual([
+      { label: "SYN 101", state: "notMet", detail: "SYN 101 isn't in your plan." },
+    ]);
+  });
+
+  describe("term order", () => {
+    const syn350 = course("SYN 350", { kind: "course", code: "SYN 301" });
+
+    test("a prerequisite in the same term is not met", () => {
+      const p = plan({ term: winter27, status: "planned", courses: ["SYN 301", "SYN 350"] });
+      expect(checkCourse(syn350, p)).toEqual([
+        {
+          label: "SYN 301",
+          state: "notMet",
+          detail: "SYN 301 is also in Winter 2027. It has to come first.",
+        },
+      ]);
+    });
+
+    test("a prerequisite in a later term is not met", () => {
+      const p = plan(
+        { term: fall26, status: "planned", courses: ["SYN 350"] },
+        { term: winter27, status: "planned", courses: ["SYN 301"] },
+      );
+      expect(checkCourse(syn350, p)).toEqual([
+        {
+          label: "SYN 301",
+          state: "notMet",
+          detail: "SYN 301 is in Winter 2027, after this course. It has to come first.",
+        },
+      ]);
+    });
+
+    test("Winter comes after the Fall of the year before", () => {
+      const p = plan(
+        { term: fall26, status: "planned", courses: ["SYN 301"] },
+        { term: winter27, status: "planned", courses: ["SYN 350"] },
+      );
+      expect(checkCourse(syn350, p)[0]?.state).toBe("met");
+    });
+
+    test("Winter comes before Fall in the same year", () => {
+      const p = plan(
+        { term: { season: "Winter", year: 2026 }, status: "taken", courses: ["SYN 301"] },
+        { term: { season: "Fall", year: 2026 }, status: "planned", courses: ["SYN 350"] },
+      );
+      expect(checkCourse(syn350, p)[0]?.state).toBe("met");
+    });
+  });
+
+  describe("minimum grades", () => {
+    const syn301 = course("SYN 301", { kind: "course", code: "SYN 201", minGrade: "C-" });
+
+    test("a planned course with a minimum grade needs a manual check", () => {
+      const p = plan({ term: fall26, status: "planned", courses: ["SYN 201"] });
+      expect(checkCourse(syn301, p)).toEqual([
+        {
+          label: "SYN 201 with a C- or better",
+          state: "manual",
+          detail:
+            "SYN 201 is in your plan for Fall 2026, but we can't see grades. Check for a C- or better once your marks are out.",
+        },
+      ]);
+    });
+
+    test("a taken course with a minimum grade needs a manual check", () => {
+      const p = plan({
+        term: { season: "Fall", year: 2025 },
+        status: "taken",
+        courses: ["SYN 201"],
+      });
+      expect(checkCourse(syn301, p)).toEqual([
+        {
+          label: "SYN 201 with a C- or better",
+          state: "manual",
+          detail:
+            "You took SYN 201 in Fall 2025, but we can't see grades. Check you got a C- or better.",
+        },
+      ]);
+    });
+
+    test("a missing course with a minimum grade is still not met", () => {
+      expect(checkCourse(syn301, plan())[0]?.state).toBe("notMet");
+    });
+  });
+
+  test("a manual rule always needs a manual check", () => {
+    const syn399 = course("SYN 399", { kind: "manual", text: "Consent of the department" });
+    expect(checkCourse(syn399, plan())).toEqual([
+      {
+        label: "Consent of the department",
+        state: "manual",
+        detail: "We can't check this automatically. Confirm it with the department or an advisor.",
+      },
+    ]);
+  });
+
+  describe("one of", () => {
+    const exm = course("SYN 301", {
+      kind: "oneOf",
+      of: [
+        { kind: "course", code: "EXM 130" },
+        { kind: "course", code: "EXM 135" },
+      ],
+    });
+
+    test("is met by any one course, naming it", () => {
+      const p = plan({
+        term: { season: "Winter", year: 2026 },
+        status: "taken",
+        courses: ["EXM 135"],
+      });
+      expect(checkCourse(exm, p)).toEqual([
+        { label: "EXM 130 or EXM 135", state: "met", detail: "You took EXM 135 in Winter 2026." },
+      ]);
+    });
+
+    test("is not met when none is in the plan", () => {
+      expect(checkCourse(exm, plan())).toEqual([
+        {
+          label: "EXM 130 or EXM 135",
+          state: "notMet",
+          detail: "None of these is in your plan: EXM 130, EXM 135.",
+        },
+      ]);
+    });
+
+    test("explains a term-order problem rather than a missing course", () => {
+      const p = plan({ term: fall26, status: "planned", courses: ["SYN 301", "EXM 135"] });
+      expect(checkCourse(exm, p)[0]?.detail).toBe(
+        "EXM 135 is also in Fall 2026. It has to come first.",
+      );
+    });
+
+    test("prefers a met course over a manual alternative", () => {
+      const syn350 = course("SYN 350", {
+        kind: "oneOf",
+        of: [
+          { kind: "manual", text: "Consent of the department" },
+          { kind: "course", code: "SYN 301" },
+        ],
+      });
+      const p = plan({ term: fall26, status: "planned", courses: ["SYN 301"] });
+      expect(checkCourse(syn350, p)[0]).toMatchObject({
+        state: "met",
+        detail: "SYN 301 is in your plan for Fall 2026.",
+      });
+      expect(checkCourse(syn350, plan())[0]?.state).toBe("manual");
+    });
+  });
+
+  test("a top-level all is one result per requirement", () => {
+    const syn301 = course("SYN 301", {
+      kind: "all",
+      of: [
+        { kind: "course", code: "SYN 201", minGrade: "C-" },
+        {
+          kind: "oneOf",
+          of: [
+            { kind: "course", code: "EXM 130" },
+            { kind: "course", code: "EXM 135" },
+          ],
+        },
+      ],
+    });
+    const p = plan(
+      { term: { season: "Winter", year: 2026 }, status: "taken", courses: ["EXM 130"] },
+      { term: fall26, status: "planned", courses: ["SYN 201"] },
+      { term: winter27, status: "planned", courses: ["SYN 301"] },
+    );
+    expect(checkCourse(syn301, p).map((r) => [r.label, r.state])).toEqual([
+      ["SYN 201 with a C- or better", "manual"],
+      ["EXM 130 or EXM 135", "met"],
+    ]);
+  });
+
+  describe("a nested all", () => {
+    const either = course("SYN 400", {
+      kind: "oneOf",
+      of: [
+        {
+          kind: "all",
+          of: [
+            { kind: "course", code: "SYN 101" },
+            { kind: "course", code: "SYN 102" },
+          ],
+        },
+        { kind: "course", code: "EXM 130" },
+      ],
+    });
+
+    test("is met when every part is", () => {
+      const p = plan({ term: fall26, status: "planned", courses: ["SYN 101", "SYN 102"] });
+      expect(checkCourse(either, p)[0]).toMatchObject({
+        state: "met",
+        detail: "SYN 101 is in your plan for Fall 2026. SYN 102 is in your plan for Fall 2026.",
+      });
+    });
+
+    test("names only the parts that are missing", () => {
+      const p = plan({ term: fall26, status: "planned", courses: ["SYN 101"] });
+      expect(checkCourse(either, p)[0]).toMatchObject({
+        state: "notMet",
+        detail: "None of these is in your plan: SYN 102, EXM 130.",
+      });
+    });
+  });
+
+  test("wording we couldn't parse is one manual line", () => {
+    expect(
+      checkCourse(course("SYN 399", null, "Normally taken in the final year."), plan()),
+    ).toEqual([
+      {
+        label: "Prerequisites in the official wording",
+        state: "manual",
+        detail: "We couldn't turn this wording into a rule. Read the official wording below.",
+      },
+    ]);
+  });
+
+  test("a course with no prerequisites has no results", () => {
+    expect(checkCourse(course("SYN 101", null, null), plan())).toEqual([]);
+  });
+});
+
+describe("summarize", () => {
+  const r = (state: ResultState) => ({ label: "", state, detail: "" });
+
+  test("no prerequisites is none", () => expect(summarize([])).toBe("none"));
+  test("all met is met", () => expect(summarize([r("met"), r("met")])).toBe("met"));
+  test("manual beats met", () => expect(summarize([r("met"), r("manual")])).toBe("manual"));
+  test("not met beats manual", () =>
+    expect(summarize([r("manual"), r("notMet"), r("met")])).toBe("notMet"));
+});
+
+describe("editing a plan", () => {
+  const offered = (code: string, seasons: Course["offered"], rule: Course["rule"] = null) =>
+    ({ ...course(code, rule, null), offered: seasons }) as Course;
+
+  test("an added course goes in the first term of the calendar year it's offered", () => {
+    expect(addCourse(emptyPlan("2026-27"), offered("SYN 101", ["Fall", "Winter"]))).toEqual(
+      plan({ term: fall26, status: "planned", courses: ["SYN 101"] }),
+    );
+    expect(addCourse(emptyPlan("2026-27"), offered("EXM 135", ["Winter"])).terms).toEqual([
+      { term: winter27, status: "planned", courses: ["EXM 135"] },
+    ]);
+  });
+
+  test("an added course goes after the prerequisites already in the plan", () => {
+    const p = plan({ term: fall26, status: "planned", courses: ["SYN 201"] });
+    const syn301 = offered("SYN 301", ["Fall", "Winter"], { kind: "course", code: "SYN 201" });
+    expect(addCourse(p, syn301).terms).toEqual([
+      { term: fall26, status: "planned", courses: ["SYN 201"] },
+      { term: winter27, status: "planned", courses: ["SYN 301"] },
+    ]);
+    const fallOnly = offered("SYN 302", ["Fall"], { kind: "course", code: "SYN 301" });
+    expect(termOf(addCourse(addCourse(p, syn301), fallOnly), "SYN 302")).toEqual({
+      season: "Fall",
+      year: 2027,
+    });
+  });
+
+  test("terms stay in order and courses join an existing term", () => {
+    let p = addCourse(emptyPlan("2026-27"), offered("EXM 135", ["Winter"]));
+    p = addCourse(p, offered("SYN 101", ["Fall"]));
+    p = addCourse(p, offered("EXM 130", ["Fall"]));
+    expect(p.terms).toEqual([
+      { term: fall26, status: "planned", courses: ["SYN 101", "EXM 130"] },
+      { term: winter27, status: "planned", courses: ["EXM 135"] },
+    ]);
+  });
+
+  test("adding a course already in the plan changes nothing", () => {
+    const p = plan({ term: fall26, status: "planned", courses: ["SYN 101"] });
+    expect(addCourse(p, offered("SYN 101", ["Fall"]))).toBe(p);
+  });
+
+  test("a removed course leaves no empty term behind", () => {
+    const p = plan(
+      { term: fall26, status: "planned", courses: ["SYN 101", "EXM 130"] },
+      { term: winter27, status: "planned", courses: ["EXM 135"] },
+    );
+    expect(removeCourse(removeCourse(p, "EXM 135"), "SYN 101")).toEqual(
+      plan({ term: fall26, status: "planned", courses: ["EXM 130"] }),
+    );
+    expect(termOf(p, "EXM 135")).toEqual(winter27);
+    expect(termOf(removeCourse(p, "EXM 135"), "EXM 135")).toBeUndefined();
+  });
+});
+
+describe("isPlan", () => {
+  const term = (t: object) => ({
+    ...plan(),
+    terms: [{ term: fall26, status: "planned", courses: [], ...t }],
+  });
+
+  test("accepts a saved plan", () => {
+    expect(isPlan(plan({ term: fall26, status: "planned", courses: ["SYN 101"] }))).toBe(true);
+  });
+
+  test.each([
+    ["nothing", null],
+    ["another version", { version: 2, calendarYear: "2026-27", terms: [] }],
+    ["a bad calendar year", { version: 1, calendarYear: "next year", terms: [] }],
+    ["a term without courses", term({ courses: undefined })],
+    ["an unknown season", term({ term: { season: "Autumn", year: 2026 } })],
+    ["a year that isn't a number", term({ term: { season: "Fall", year: "2026" } })],
+    ["an unknown status", term({ status: "dropped" })],
+    ["a course that isn't a code", term({ courses: [301] })],
+  ])("rejects %s", (_, value) => {
+    expect(isPlan(value)).toBe(false);
+  });
+});

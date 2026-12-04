@@ -72,15 +72,32 @@
   margin: 0 -8px;
   padding: 0;
 }
+/* Wraps on narrow screens: the status drops under the title, then the Add toggle under the row. */
 .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0 8px;
+  padding-right: 8px;
   border-top: 1px solid var(--cw-divider);
+  border-radius: var(--cw-radius-row);
+  transition: background-color var(--cw-ease);
+}
+.row:has(.rowButton:hover) {
+  background: var(--cw-row-hover);
+}
+.row:has(.rowButton[aria-current="true"]) {
+  background: var(--cw-surface-muted);
 }
 .rowButton {
-  width: 100%;
+  flex: 1 1 280px;
+  min-width: 0;
   min-height: 44px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 4px 16px;
   padding: 12px 8px;
   border: 0;
   border-radius: var(--cw-radius-row);
@@ -89,13 +106,6 @@
   text-align: left;
   color: var(--cw-ink);
   cursor: pointer;
-  transition: background-color var(--cw-ease);
-}
-.rowButton:hover {
-  background: var(--cw-row-hover);
-}
-.rowButton[aria-current="true"] {
-  background: var(--cw-surface-muted);
 }
 .code {
   flex: none;
@@ -103,7 +113,7 @@
   font: var(--cw-text-row-code);
 }
 .rowText {
-  flex: 1;
+  flex: 1 1 140px;
   min-width: 0;
   display: flex;
   flex-direction: column;

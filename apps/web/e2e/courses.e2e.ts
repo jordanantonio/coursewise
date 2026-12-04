@@ -110,8 +110,8 @@ test("filters narrow the list and Show all resets them", async ({ page }) => {
 });
 
 test("selecting a row with the keyboard fills the side panel", async ({ page }) => {
-  const row = results(page).getByRole("button", { name: /SYN 301/ });
-  await expect(results(page).getByRole("button", { name: /EXM 130/ })).toHaveAttribute(
+  const row = results(page).getByRole("button", { name: /^SYN 301/ });
+  await expect(results(page).getByRole("button", { name: /^EXM 130/ })).toHaveAttribute(
     "aria-current",
     "true",
   );
@@ -129,8 +129,8 @@ test("selecting a row with the keyboard fills the side panel", async ({ page }) 
     side.getByText("3 credits · Offered Fall and Winter · 2026–27 calendar"),
   ).toBeVisible();
   await expect(side.getByRole("listitem")).toHaveText([
-    "SYN 201 with a C- or better",
-    "EXM 130 or EXM 135",
+    /^SYN 201 with a C- or better/,
+    /^EXM 130 or EXM 135/,
   ]);
   await expect(side.getByRole("link", { name: "Full course page" })).toHaveAttribute(
     "href",
