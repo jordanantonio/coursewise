@@ -7,6 +7,7 @@ dependencies = ["jsonschema>=4.26.0"]
 
 [project.scripts]
 ualberta-fetch = "coursewise_ualberta.pipeline:main"
+ualberta-coverage = "coursewise_ualberta.coverage:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

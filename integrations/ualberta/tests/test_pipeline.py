@@ -2,6 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
 from coursewise_ualberta.fetch import Disallowed
 from coursewise_ualberta.pipeline import SOURCE, run
 from jsonschema import Draft202012Validator
@@ -103,3 +104,22 @@ def test_pages_robots_forbids_are_skipped(tmp_path):
     run(FakeFetcher(site), tmp_path, today=date(2026, 9, 1))
     courses, _ = read(tmp_path)
     assert [c["code"] for c in courses] == ["EXM 130", "SYN 201"]
+
+
+def test_fix_list_overrides_the_parser_by_course_code(tmp_path):
+    fix = {"kind": "manual", "text": "Hand-written synthetic rule"}
+    (tmp_path / "fixes.json").write_text(json.dumps({"SYN 201": fix}))
+    run(
+        FakeFetcher(SITE),
+        tmp_path,
+        today=date(2026, 9, 1),
+        parse=lambda wording: {"kind": "course", "code": "EXM 130"},
+    )
+    courses, _ = read(tmp_path)
+    assert {c["code"]: c for c in courses}["SYN 201"]["rule"] == fix
+
+
+def test_fix_list_entries_must_match_the_rule_schema(tmp_path):
+    (tmp_path / "fixes.json").write_text(json.dumps({"SYN 201": {"kind": "maybe"}}))
+    with pytest.raises(ValueError, match="SYN 201"):
+        run(FakeFetcher(SITE), tmp_path, today=date(2026, 9, 1))
