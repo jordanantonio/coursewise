@@ -3,6 +3,7 @@ export {
   addCourse,
   checkCourse,
   emptyPlan,
+  isPlan,
   type Plan,
   type RequirementResult,
   type ResultState,

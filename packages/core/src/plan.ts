@@ -183,3 +183,21 @@ export function removeCourse(plan: Plan, code: string): Plan {
     .filter((t) => t.courses.length > 0);
   return { ...plan, terms };
 }
+
+/** Checks a value read from storage or a file before it is used as a plan. */
+export function isPlan(value: unknown): value is Plan {
+  const plan = value as Plan | null;
+  return (
+    plan?.version === 1 &&
+    /^\d{4}-\d{2}$/.test(plan.calendarYear) &&
+    Array.isArray(plan.terms) &&
+    plan.terms.every(
+      (t) =>
+        seasons.includes(t?.term?.season) &&
+        Number.isInteger(t.term.year) &&
+        (t.status === "taken" || t.status === "planned") &&
+        Array.isArray(t.courses) &&
+        t.courses.every((c) => typeof c === "string"),
+    )
+  );
+}

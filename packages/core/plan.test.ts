@@ -4,6 +4,7 @@ import {
   type Course,
   checkCourse,
   emptyPlan,
+  isPlan,
   type Plan,
   type ResultState,
   removeCourse,
@@ -322,5 +323,29 @@ describe("editing a plan", () => {
     );
     expect(termOf(p, "EXM 135")).toEqual(winter27);
     expect(termOf(removeCourse(p, "EXM 135"), "EXM 135")).toBeUndefined();
+  });
+});
+
+describe("isPlan", () => {
+  const term = (t: object) => ({
+    ...plan(),
+    terms: [{ term: fall26, status: "planned", courses: [], ...t }],
+  });
+
+  test("accepts a saved plan", () => {
+    expect(isPlan(plan({ term: fall26, status: "planned", courses: ["SYN 101"] }))).toBe(true);
+  });
+
+  test.each([
+    ["nothing", null],
+    ["another version", { version: 2, calendarYear: "2026-27", terms: [] }],
+    ["a bad calendar year", { version: 1, calendarYear: "next year", terms: [] }],
+    ["a term without courses", term({ courses: undefined })],
+    ["an unknown season", term({ term: { season: "Autumn", year: 2026 } })],
+    ["a year that isn't a number", term({ term: { season: "Fall", year: "2026" } })],
+    ["an unknown status", term({ status: "dropped" })],
+    ["a course that isn't a code", term({ courses: [301] })],
+  ])("rejects %s", (_, value) => {
+    expect(isPlan(value)).toBe(false);
   });
 });
