@@ -13,6 +13,14 @@ Read the [code of conduct](CODE_OF_CONDUCT.md) and [roadmap](ROADMAP.md) before 
 
 Keep shared planning logic university-agnostic and document institution-specific rules in community-maintained integrations. Design accessible, inclusive workflows from the start. Record each academic source, its effective calendar year or term, and its reuse terms. Confirm permission before redistributing third-party data and flag unclear terms for review. Preserve historical requirements so plans can be checked against the rules that apply to each student. Protect student privacy by redacting personal information and using synthetic examples in public contributions. Discuss significant decisions in public issues or discussions and link the outcome from the relevant pull request.
 
+## Working with university data
+
+The repository never contains real university data; see the [data policy](docs/adr/0003-data-policy.md).
+
+- **Real data is git-ignored.** Each integration's fetch script writes real data into that integration's `data/` folder and its raw-page cache into `cache/`. Git ignores both folders. Don't commit their contents, paste them into issues, or copy them into fixtures.
+- **Fixtures are synthetic.** Tests and examples use hand-written made-up courses such as `SYN 101`. Write prerequisite wording fresh instead of copying it from a calendar, and use synthetic students and plans.
+- **Crawl politely.** Fetch scripts must obey `robots.txt`, make at most 1 request per second, send a user agent naming the project URL, and reuse the local cache so reruns don't refetch. Run them by hand, about once per term, not on a schedule or in CI.
+
 ## Pull request workflow
 
 1. Discuss substantial changes in an issue before starting. Small, self-contained fixes can go straight to a pull request.
