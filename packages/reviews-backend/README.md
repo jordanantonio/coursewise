@@ -26,3 +26,11 @@ Per ADR-0007, live student review submissions stay **disabled by default** until
 | `GET`  | `/api/reviews/moderation/queue`    | `Bearer REVIEWS_MODERATOR_TOKEN` | Lists pending/approved/rejected review records (zero submitter PII)        |
 | `POST` | `/api/reviews/moderation/decision` | `Bearer REVIEWS_MODERATOR_TOKEN` | Transitions review status with audit log entry                             |
 | `GET`  | `/api/reviews/moderation/export`   | `Bearer REVIEWS_MODERATOR_TOKEN` | Exports strictly `approved` records matching `review.schema.json`          |
+
+## Cloudflare Pages storage
+
+Create a D1 database for each deployment environment. From the repository root, initialize the new database with
+`wrangler d1 execute <database-name> --remote --file packages/reviews-backend/migrations/0001_reviews.sql`.
+In the Pages project's bindings, bind that database as **REVIEWS_DB** and redeploy. The handler requires this binding even when the launch flag is set.
+
+This replaces the former `REVIEWS_KV` binding. For an existing installation with data, pause writes and migrate review records (including moderation history) and offering deduplication hashes before switching bindings. Allow outstanding verification tokens and rate-limit windows to expire before reopening submissions. A fresh database starts with empty moderation and deduplication state. Expired verification rows and rate-limit buckets are pruned on subsequent inserts into their respective tables.
