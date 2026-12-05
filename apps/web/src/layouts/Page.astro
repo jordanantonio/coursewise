@@ -183,4 +183,63 @@ const takedownUrl =
   .takedown {
     margin-left: auto;
   }
+  /* Stopgap phone layout until #22's phone designs land. */
+  @media (max-width: 640px) {
+    .page {
+      padding: var(--cw-page-pad) 16px;
+    }
+    .demo {
+      padding: 10px 16px;
+    }
+    .nav {
+      height: auto;
+      min-height: var(--cw-nav-height);
+      flex-wrap: wrap;
+      justify-content: space-between;
+      padding: 10px 16px;
+      gap: 4px 12px;
+    }
+    .wordmark {
+      flex: 0 1 auto;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+    }
+    nav {
+      flex-wrap: wrap;
+      margin-inline: -8px;
+    }
+    nav a {
+      padding: 0 8px;
+    }
+    .calendar {
+      flex: 1 0 100%;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-bottom: 2px;
+    }
+    .title-tile {
+      padding: 20px 16px;
+    }
+    .title-tile :global(h1) {
+      font-size: 26px;
+      line-height: 1.15;
+      overflow-wrap: break-word;
+    }
+    footer {
+      padding: 12px 0 8px;
+      gap: 10px 16px;
+    }
+    footer a {
+      display: inline-block;
+      padding-block: 2px;
+    }
+    .takedown {
+      margin-left: 0;
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+    }
+  }
 </style>

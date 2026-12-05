@@ -88,4 +88,23 @@ const sorted = courses.toSorted((a, b) => a.code.localeCompare(b.code));
   button:hover {
     background: var(--cw-ink-hover);
   }
+  @media (max-width: 640px) {
+    .find {
+      gap: 12px;
+    }
+    form {
+      height: 48px;
+      padding: 0 5px 0 14px;
+      gap: 8px;
+    }
+    input {
+      font-size: 16px;
+      min-height: 38px;
+    }
+    button {
+      flex: none;
+      height: 38px;
+      padding: 0 16px;
+    }
+  }
 </style>

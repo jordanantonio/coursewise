@@ -18,6 +18,7 @@
 }
 .side {
   flex: 1 1 360px;
+  min-width: 0;
   max-width: var(--cw-side-width);
   padding: 24px 28px;
   display: flex;
@@ -184,4 +185,33 @@
 }
 .secondary:hover {
   background: var(--cw-bg);
+}
+@media (max-width: 640px) {
+  .main,
+  .side {
+    flex-basis: 100%;
+    max-width: none;
+    padding: 20px 16px 16px;
+  }
+  .row {
+    padding-bottom: 6px;
+  }
+  .rowButton {
+    flex: 1 1 100%;
+    gap: 4px 12px;
+  }
+  .code {
+    width: auto;
+  }
+  .showAll {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding-block: 2px;
+  }
+  .panelTitle {
+    font-size: 22px;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+  }
 }
