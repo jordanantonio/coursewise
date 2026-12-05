@@ -175,20 +175,30 @@ def test_catalogue_sections_keep_term_and_meetings_together(capsys):
     <td data-card-title="Class times"><div class="row">2030-09-01 - 2030-12-01 (TR) 11:30 - 12:20</div></td></tr>"""
 
     def term(label, rows):
-        return f'<div><h2 id="1">{label}</h2><table><tbody>{rows}</tbody></table></div>'
+        return f'<h2 id="{label.split()[0]}">{label}</h2><table><tbody>{rows}</tbody></table>'
 
     html = (
         '<meta name="ua__cat_course" content="SYN 101">'
         + term("Fall Term 2030", row)
-        + term("Winter Term 2031", row + row.replace("LECTURE", "UNKNOWN"))
+        + term("Winter Term 2031", row.replace("111", "222"))
+        + term("Spring Term 2031", row + row.replace("LECTURE", "UNKNOWN"))
         + term("Fall Term 2029", row)
     )
-    (section,) = sections_from_page(course, html)
+    section, winter = sections_from_page(course, html)
+    assert section["id"] == "fall-2030-111"
+    assert winter["id"] == "winter-2031-222"
+    assert winter["term"] == {"season": "Winter", "year": 2031}
     assert section["term"] == {"season": "Fall", "year": 2030}
     assert section["meetings"] == [
-        {"days": ["Tue", "Thu"], "startMinutes": 690, "endMinutes": 740}
+        {
+            "days": ["Tue", "Thu"],
+            "startMinutes": 690,
+            "endMinutes": 740,
+            "startDate": "2030-09-01",
+            "endDate": "2030-12-01",
+        }
     ]
-    assert "Skipped SYN 101 Winter 2031" in capsys.readouterr().err
+    assert "Skipped SYN 101 Spring 2031" in capsys.readouterr().err
 
 
 def test_catalogue_sections_parse_multi_slot_rows_and_combined_components():
@@ -220,8 +230,20 @@ def test_catalogue_sections_parse_multi_slot_rows_and_combined_components():
     lec, ind = sections_from_page(course, html)
     assert lec["component"] == "LEC"
     assert lec["meetings"] == [
-        {"days": ["Mon", "Wed", "Fri"], "startMinutes": 540, "endMinutes": 590},
-        {"days": ["Thu"], "startMinutes": 780, "endMinutes": 830},
+        {
+            "days": ["Mon", "Wed", "Fri"],
+            "startMinutes": 540,
+            "endMinutes": 590,
+            "startDate": "2030-09-01",
+            "endDate": "2030-12-01",
+        },
+        {
+            "days": ["Thu"],
+            "startMinutes": 780,
+            "endMinutes": 830,
+            "startDate": "2030-09-01",
+            "endDate": "2030-12-01",
+        },
     ]
     assert ind["component"] == "SEM"
     assert ind["meetings"] == []

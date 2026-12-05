@@ -81,7 +81,18 @@ export function formatSectionMeetings(section: Pick<Section, "meetings">): strin
 /** Shared weekdays on which two meetings overlap in time (back-to-back does not overlap). */
 export function meetingsOverlap(a: Meeting, b: Meeting): Weekday[] {
   if (a.startMinutes >= b.endMinutes || b.startMinutes >= a.endMinutes) return [];
-  return weekdays.filter((day) => a.days.includes(day) && b.days.includes(day));
+  const shared = weekdays.filter((day) => a.days.includes(day) && b.days.includes(day));
+  const start = [a.startDate, b.startDate]
+    .filter((date) => date !== undefined)
+    .sort()
+    .at(-1);
+  const end = [a.endDate, b.endDate].filter((date) => date !== undefined).sort()[0];
+  if (!start || !end) return shared;
+  if (start > end) return [];
+  const first = Date.parse(start);
+  const firstWeekday = (new Date(first).getUTCDay() + 6) % 7;
+  const spanDays = (Date.parse(end) - first) / 86400000;
+  return shared.filter((day) => (weekdays.indexOf(day) + 7 - firstWeekday) % 7 <= spanDays);
 }
 
 /** Returns the overlap between two sections, or null when they do not conflict. */

@@ -48,6 +48,18 @@ describe("time formatting and overlap detection", () => {
     expect(formatSectionMeetings({ meetings: [] })).toBe("Times TBA / Asynchronous");
   });
 
+  test("meetings conflict only on weekdays within their inclusive date ranges", () => {
+    const slot: Section["meetings"][number] = {
+      days: ["Mon", "Tue"],
+      startMinutes: 600,
+      endMinutes: 660,
+    };
+    const early = { ...slot, startDate: "2026-09-01", endDate: "2026-09-07" };
+    expect(meetingsOverlap(early, { ...slot, startDate: "2026-09-08" })).toEqual([]);
+    expect(meetingsOverlap(early, { ...slot, startDate: "2026-09-07" })).toEqual(["Mon"]);
+    expect(meetingsOverlap(slot, early)).toEqual(["Mon", "Tue"]);
+  });
+
   test("meetingsOverlap detects partial/full overlaps and ignores back-to-back slots", () => {
     const a = { days: ["Mon", "Wed"] as ["Mon", "Wed"], startMinutes: 600, endMinutes: 660 };
     const backToBack = { days: ["Mon"] as ["Mon"], startMinutes: 660, endMinutes: 720 };

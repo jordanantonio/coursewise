@@ -48,5 +48,7 @@ export interface Meeting {
   days: [Weekday, ...Weekday[]];
   startMinutes: number;
   endMinutes: number;
+  startDate?: string;
+  endDate?: string;
   location?: string;
 }

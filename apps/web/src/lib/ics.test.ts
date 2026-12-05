@@ -16,6 +16,13 @@ test("exports floating weekly meetings, escaping text and folding UTF-8 lines", 
         endMinutes: 650,
         location: "é".repeat(80),
       },
+      {
+        days: ["Mon"],
+        startDate: "2026-10-01",
+        endDate: "2026-10-12",
+        startMinutes: 600,
+        endMinutes: 650,
+      },
       { days: ["Mon"], startMinutes: 1380, endMinutes: 1440 },
     ],
   };
@@ -28,7 +35,9 @@ test("exports floating weekly meetings, escaping text and folding UTF-8 lines", 
   for (const line of calendar.split("\r\n"))
     expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
   const content = calendar.replaceAll("\r\n ", "");
-  expect(content.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  expect(content.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+  expect(content).toContain("DTSTART:20261005T100000");
+  expect(content).toContain("BYDAY=MO;UNTIL=20261012T235959");
   expect(content).not.toContain("unscheduled");
   expect(content).toContain("BYDAY=MO,TU,WE,TH,FR,SA,SU;UNTIL=20261231T235959");
   expect(content).toContain("DTSTART:20260907T230000\r\nDTEND:20260908T000000");
