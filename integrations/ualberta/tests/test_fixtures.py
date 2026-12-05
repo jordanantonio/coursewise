@@ -71,6 +71,27 @@ def test_section_schema_rejects_unknown_component():
     assert not section_validator.is_valid(section)
 
 
+@pytest.mark.parametrize(
+    "bad_date",
+    [
+        "2026-13-01",
+        "2026-02-29",
+        "2026-02-30",
+        "2026-04-31",
+        "1900-02-29",
+        "0000-01-01",
+    ],
+)
+def test_section_schema_rejects_impossible_calendar_dates(bad_date):
+    meeting = {"days": ["Mon"], "startMinutes": 600, "endMinutes": 650}
+    assert not section_validator.is_valid(
+        {**SECTIONS[0], "meetings": [{**meeting, "startDate": bad_date}]}
+    )
+    assert not section_validator.is_valid(
+        {**SECTIONS[0], "meetings": [{**meeting, "endDate": bad_date}]}
+    )
+
+
 @pytest.mark.parametrize("review", REVIEWS, ids=lambda r: r["id"])
 def test_fixture_matches_review_schema(review):
     review_validator.validate(review)

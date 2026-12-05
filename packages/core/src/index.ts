@@ -93,6 +93,7 @@ export {
 } from "./reviews.ts";
 export { searchCourses } from "./search.ts";
 export type {
+  CalendarDate,
   Meeting,
   Section,
   SectionComponent,
@@ -109,6 +110,7 @@ export {
   formatTime,
   generateTimetables,
   meetingsOverlap,
+  parseCalendarDate,
   type ScheduleConflict,
   sectionLabel,
   sectionsConflict,

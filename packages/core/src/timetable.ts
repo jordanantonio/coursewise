@@ -85,20 +85,45 @@ export function formatSectionMeetings(section: Pick<Section, "meetings">): strin
   return section.meetings.map(formatMeeting).join("; ");
 }
 
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Parses a strict Gregorian YYYY-MM-DD date to UTC midnight ms, or null if invalid. */
+export function parseCalendarDate(value: string): number | null {
+  const match = CALENDAR_DATE.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date.getTime();
+}
+
 /** Shared weekdays on which two meetings overlap in time (back-to-back does not overlap). */
 export function meetingsOverlap(a: Meeting, b: Meeting): Weekday[] {
   if (a.startMinutes >= b.endMinutes || b.startMinutes >= a.endMinutes) return [];
   const shared = weekdays.filter((day) => a.days.includes(day) && b.days.includes(day));
-  const start = [a.startDate, b.startDate]
-    .filter((date) => date !== undefined)
-    .sort()
-    .at(-1);
-  const end = [a.endDate, b.endDate].filter((date) => date !== undefined).sort()[0];
-  if (!start || !end) return shared;
-  if (start > end) return [];
-  const first = Date.parse(start);
+  if (shared.length === 0) return [];
+  const starts = [a.startDate, b.startDate]
+    .map((date) => (date !== undefined ? parseCalendarDate(date) : null))
+    .filter((ms): ms is number => ms !== null);
+  const ends = [a.endDate, b.endDate]
+    .map((date) => (date !== undefined ? parseCalendarDate(date) : null))
+    .filter((ms): ms is number => ms !== null);
+  if (starts.length === 0 || ends.length === 0) return shared;
+  const first = Math.max(...starts);
+  const last = Math.min(...ends);
+  if (first > last) return [];
   const firstWeekday = (new Date(first).getUTCDay() + 6) % 7;
-  const spanDays = (Date.parse(end) - first) / 86400000;
+  const spanDays = (last - first) / 86400000;
   return shared.filter((day) => (weekdays.indexOf(day) + 7 - firstWeekday) % 7 <= spanDays);
 }
 

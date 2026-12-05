@@ -2,7 +2,7 @@
 
 import re
 import sys
-from datetime import time
+from datetime import date, time
 
 from bs4 import BeautifulSoup
 
@@ -41,6 +41,8 @@ def _meetings(cell):
             if not match:
                 raise ValueError("meeting cannot be represented as a weekly slot")
             start_date, end_date, days, start_time, end_time = match.groups()
+            if date.fromisoformat(start_date) > date.fromisoformat(end_date):
+                raise ValueError("meeting end date precedes start date")
             if days:
                 meetings.append(
                     {

@@ -72,6 +72,40 @@ def test_rejects_meetings_that_end_before_they_start(tmp_path):
         import_sections(write(tmp_path, [bad]), tmp_path / "data")
 
 
+@pytest.mark.parametrize("bad_date", ["2026-13-01", "2026-02-30"])
+def test_rejects_meetings_with_invalid_calendar_dates(tmp_path, bad_date):
+    bad = copy.deepcopy(SECTIONS[0])
+    bad["meetings"] = [
+        {
+            "days": ["Mon"],
+            "startMinutes": 600,
+            "endMinutes": 650,
+            "startDate": bad_date,
+            "endDate": "2026-12-01",
+        }
+    ]
+    with pytest.raises(InvalidRecords, match=r"record 0: meetings/0/startDate"):
+        import_sections(write(tmp_path, [bad]), tmp_path / "data")
+
+
+def test_rejects_meetings_with_inverted_date_range(tmp_path):
+    bad = copy.deepcopy(SECTIONS[0])
+    bad["meetings"] = [
+        {
+            "days": ["Mon"],
+            "startMinutes": 600,
+            "endMinutes": 650,
+            "startDate": "2026-12-01",
+            "endDate": "2026-09-01",
+        }
+    ]
+    with pytest.raises(
+        InvalidRecords,
+        match=r"record 0: meetings/0: endDate must be on or after startDate",
+    ):
+        import_sections(write(tmp_path, [bad]), tmp_path / "data")
+
+
 def test_empty_meetings_are_allowed(tmp_path):
     section = SECTIONS[0] | {"meetings": []}
     assert import_sections(write(tmp_path, [section]), tmp_path / "data") == [section]
@@ -271,6 +305,29 @@ def test_catalogue_sections_parse_multi_slot_rows_and_combined_components():
     ]
     assert ind["component"] == "SEM"
     assert ind["meetings"] == []
+
+
+def test_catalogue_sections_skip_terms_with_invalid_or_inverted_dates(capsys):
+    from coursewise_ualberta.schedules import sections_from_page
+
+    course = {
+        "code": "SYN 301",
+        "officialUrls": {"catalogue": "https://courses.example.edu/syn301"},
+        "calendarYear": "2030-31",
+    }
+    bad_calendar_row = """<tr><td data-card-title="Section">LECTURE A1<br>(301)</td>
+    <td data-card-title="Class times"><div class="row">2030-13-01 - 2030-12-01 (MWF) 09:00 - 09:50</div></td></tr>"""
+    inverted_row = """<tr><td data-card-title="Section">LECTURE B1<br>(302)</td>
+    <td data-card-title="Class times"><div class="row">2031-04-01 - 2031-01-01 (TR) 11:00 - 12:20</div></td></tr>"""
+    html = (
+        '<meta name="ua__cat_course" content="SYN 301">'
+        f'<h2 id="fall">Fall Term 2030</h2><table><tbody>{bad_calendar_row}</tbody></table>'
+        f'<h2 id="winter">Winter Term 2031</h2><table><tbody>{inverted_row}</tbody></table>'
+    )
+    assert sections_from_page(course, html) == []
+    stderr = capsys.readouterr().err
+    assert "Skipped SYN 301 Fall 2030" in stderr
+    assert "Skipped SYN 301 Winter 2031" in stderr
 
 
 def test_calendar_csv_supports_total_units_and_subject_level_selectors(tmp_path):

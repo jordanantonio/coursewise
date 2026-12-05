@@ -177,11 +177,26 @@ def _write_sections(records, source_path, out_dir):
 
 
 def _meeting_times(section: dict) -> list[str]:
-    return [
-        f"meetings/{i}: endMinutes must be after startMinutes"
-        for i, m in enumerate(section["meetings"])
-        if m["endMinutes"] <= m["startMinutes"]
-    ]
+    problems: list[str] = []
+    for i, m in enumerate(section["meetings"]):
+        if m["endMinutes"] <= m["startMinutes"]:
+            problems.append(f"meetings/{i}: endMinutes must be after startMinutes")
+        parsed: dict[str, date] = {}
+        for field in ("startDate", "endDate"):
+            raw = m.get(field)
+            if raw is None:
+                continue
+            try:
+                parsed[field] = date.fromisoformat(raw)
+            except ValueError:
+                problems.append(f"meetings/{i}/{field}: invalid calendar date {raw!r}")
+        if (
+            "startDate" in parsed
+            and "endDate" in parsed
+            and parsed["startDate"] > parsed["endDate"]
+        ):
+            problems.append(f"meetings/{i}: endDate must be on or after startDate")
+    return problems
 
 
 def _import(records, source_path, out_path, schema_name, *, key, check=lambda r: []):

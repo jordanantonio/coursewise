@@ -87,6 +87,50 @@ test("the section schema rejects an unknown component or weekday", () => {
   expect(validateSection(badDay)).toBe(false);
 });
 
+test("the section schema rejects impossible calendar dates and accepts valid leap dates", () => {
+  for (const badDate of [
+    "2026-13-01",
+    "2026-00-01",
+    "2026-02-29",
+    "2026-02-30",
+    "2026-04-31",
+    "1900-02-29",
+    "0000-01-01",
+  ]) {
+    expect(
+      validateSection({
+        ...sections[0],
+        meetings: [{ days: ["Mon"], startMinutes: 600, endMinutes: 650, startDate: badDate }],
+      }),
+      `expected startDate ${badDate} to fail`,
+    ).toBe(false);
+    expect(
+      validateSection({
+        ...sections[0],
+        meetings: [{ days: ["Mon"], startMinutes: 600, endMinutes: 650, endDate: badDate }],
+      }),
+      `expected endDate ${badDate} to fail`,
+    ).toBe(false);
+  }
+  for (const goodDate of ["2024-02-29", "2000-02-29", "2026-09-01"]) {
+    expect(
+      validateSection({
+        ...sections[0],
+        meetings: [
+          {
+            days: ["Mon"],
+            startMinutes: 600,
+            endMinutes: 650,
+            startDate: goodDate,
+            endDate: goodDate,
+          },
+        ],
+      }),
+      `expected ${goodDate} to pass`,
+    ).toBe(true);
+  }
+});
+
 test.each(reviews.map((review) => [review.id, review]))(
   "%s matches the review schema",
   (_, review) => {
