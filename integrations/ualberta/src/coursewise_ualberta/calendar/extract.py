@@ -1,5 +1,6 @@
 """Extract source blocks without dropping unknown markup, qualifiers, or linked policies."""
 
+import re
 from urllib.parse import urlsplit
 
 from bs4 import Comment, NavigableString, Tag
@@ -29,6 +30,10 @@ def extract(snapshot, program, courses):
         def emit(rule, text):
             nonlocal ordinal
             ordinal += 1
+            if rule["kind"] != "heading" and any(
+                "recommend" in title.lower() for _, title in headings
+            ):
+                rule = {"kind": "recommended", "children": [rule]}
             block = {
                 "rule": rule,
                 "text": text,
@@ -92,6 +97,14 @@ def extract(snapshot, program, courses):
                     headings.pop()
                 headings.append((level, text))
                 emit({"kind": "heading"}, text)
+                if level > 1 and not re.fullmatch(
+                    r"(?:Recommended (?:sequence|year [1-6])|Year [1-6]|Required courses|Program requirements|Faculty requirements|Degree requirements|Mandatory courses)",
+                    text,
+                    re.IGNORECASE,
+                ):
+                    issues.append(
+                        f"{url} block {ordinal}: review heading scope: {text}"
+                    )
             elif el.name in {"main", "td", "section", "div", "article", "ul", "ol"}:
                 for child in el.children:
                     parse(child)
@@ -113,8 +126,6 @@ def extract(snapshot, program, courses):
                         return
                 if links and rule["kind"] == "manual":
                     rule["links"] = [target for _, target in links]
-                if any("recommend" in title.lower() for _, title in headings):
-                    rule = {"kind": "recommended", "children": [rule]}
                 emit(rule, text)
 
         start = len(blocks)
@@ -131,7 +142,14 @@ def extract(snapshot, program, courses):
     issues.extend(validate(blocks))
     if not program["faculty"]:
         issues.append("Missing faculty")
+    documents = {}
+    for block in blocks:
+        if block["rule"]["kind"] != "heading":
+            documents.setdefault(block["source"], {"kind": "all", "children": []})[
+                "children"
+            ].append(block["rule"])
     return {
+        "requirementsBySource": documents,
         "program": program,
         "types": program_types(program["title"] + " " + (program["category"] or "")),
         "year": snapshot.year,

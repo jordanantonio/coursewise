@@ -11,7 +11,9 @@ test.each([
   ["section.schema.json", "section.generated.ts"],
   ["review.schema.json", "review.generated.ts"],
 ])("%s generated types are up to date", async (schema, generated) => {
-  const fresh = await compileFromFile(join(import.meta.dirname, "schema", schema));
+  const fresh = await compileFromFile(join(import.meta.dirname, "schema", schema), {
+    cwd: join(import.meta.dirname, "schema"),
+  });
   const committed = readFileSync(join(import.meta.dirname, "src", generated), "utf8");
   expect(committed, "Types are stale: run `pnpm gen:types`").toBe(fresh);
 });

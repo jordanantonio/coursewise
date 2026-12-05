@@ -8,7 +8,7 @@ from contextlib import closing
 from pathlib import Path
 
 from ..pipeline import INTEGRATION
-from .acquire import CalendarTransport
+from .acquire import AccessStopped, CalendarTransport
 from .extract import extract
 from .source import Snapshot
 from .store import approve, changes, connect, latest, revision, stage
@@ -177,7 +177,7 @@ def main():
     args = parser.parse_args()
     try:
         report = run(args)
-    except (OSError, ValueError, KeyError, sqlite3.Error) as e:
+    except (AccessStopped, OSError, ValueError, KeyError, sqlite3.Error) as e:
         parser.exit(2, f"Calendar ingestion: {e}\n")
     print(json.dumps(report, indent=2))
     if report.get("discoveryIssues") or any(

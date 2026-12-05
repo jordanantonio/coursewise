@@ -12,6 +12,10 @@ from ..fetch import Disallowed, PoliteFetcher
 ORIGIN = "calendar.ualberta.ca"
 
 
+class AccessStopped(RuntimeError):
+    """Stop the whole acquisition when source access is denied or challenged."""
+
+
 class NoRedirects(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -21,13 +25,13 @@ def calendar_get(url, agent):
     request = Request(url, headers={"User-Agent": agent})
     with build_opener(NoRedirects()).open(request, timeout=30) as response:
         if response.status != 200:
-            raise ValueError(f"Calendar returned {response.status}: {url}")
+            raise AccessStopped(f"Calendar returned {response.status}: {url}")
         data = response.read().decode(response.headers.get_content_charset() or "utf-8")
     if urlsplit(url).path == "/robots.txt":
         if "user-agent:" not in data.lower():
-            raise ValueError("Unrecognized robots response")
+            raise AccessStopped("Unrecognized robots response")
     elif not BeautifulSoup(data, "html.parser").select_one("td.block_content, main"):
-        raise ValueError(f"Unrecognized Calendar page: {url}")
+        raise AccessStopped(f"Unrecognized Calendar page: {url}")
     return data
 
 
@@ -59,6 +63,14 @@ class CalendarTransport:
             except Disallowed as error:
                 raise ValueError(f"Disallowed by robots: {url}") from error
             except HTTPError as error:
+                if (
+                    error.code in {401, 403, 429}
+                    or error.headers.get("Retry-After")
+                    or 300 <= error.code < 400
+                ):
+                    raise AccessStopped(
+                        f"Calendar stopped acquisition at {url}: HTTP {error.code}"
+                    ) from error
                 if (
                     error.code not in {502, 503, 504}
                     or attempt == 2

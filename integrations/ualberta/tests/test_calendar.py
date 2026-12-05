@@ -68,3 +68,86 @@ def test_missing_course_is_reported():
     programs, _ = snap.discover()
     doc = extract(snap, programs["1"], set())
     assert any("unknown course SYN 101" in issue for issue in doc["issues"])
+
+
+def test_offline_preview_retry_and_import(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from coursewise_ualberta.calendar.cli import main
+
+    db = tmp_path / "calendar.sqlite"
+
+    def invoke(cmd, *options, expected=0):
+        args = ["ualberta-calendar", cmd, "--db", str(db)]
+        if cmd not in {"import", "inspect"}:
+            args.extend(
+                [
+                    "--snapshot",
+                    str(FIX / "calendar/snapshot.json"),
+                    "--courses",
+                    str(FIX / "courses.json"),
+                ]
+            )
+        monkeypatch.setattr(sys, "argv", args + list(options))
+        if expected:
+            with pytest.raises(SystemExit) as error:
+                main()
+            assert error.value.code == expected
+        else:
+            main()
+        return json.loads(capsys.readouterr().out)
+
+    assert invoke("preview", expected=1)["discovered"] == 5
+    assert not db.exists()
+    report = invoke("scrape", expected=1)
+    inspected = invoke("inspect", "--program", "1")
+    invoke("import", "--program", "1", "--digest", inspected["digest"])
+    assert invoke("retry")["programs"] == {}
+    assert (
+        invoke("preview", "--faculty", "Faculty of Engineering")["programs"]["3"][
+            "change"
+        ]
+        == "unchanged"
+    )
+    assert report["programs"]["5"]["status"] == "review"
+
+
+def test_live_transport_requires_documented_permission(tmp_path):
+    from coursewise_ualberta.calendar.acquire import CalendarTransport
+
+    snap = Snapshot(FIX / "calendar/snapshot.json", YEAR)
+    with pytest.raises(ValueError, match="permission"):
+        CalendarTransport(snap, tmp_path)
+
+
+def test_transport_retries_transient_failures_only(monkeypatch, tmp_path):
+    from urllib.error import HTTPError
+
+    from coursewise_ualberta.calendar import acquire
+
+    snap = Snapshot(FIX / "calendar/snapshot.json", YEAR)
+    snap.access = "permission-cleared"
+    snap.permission = "synthetic grant for injected transport"
+    snap.base = snap.base.replace("calendar.example.edu", "calendar.ualberta.ca")
+    snap.host = "calendar.ualberta.ca"
+    transport = acquire.CalendarTransport(snap, tmp_path)
+    attempts = []
+    sleeps = []
+
+    def get(url):
+        attempts.append(url)
+        if len(attempts) < 3:
+            raise HTTPError(url, 503, "Busy", {}, None)
+        return "ok"
+
+    monkeypatch.setattr(transport.fetcher, "get", get)
+    monkeypatch.setattr(acquire.time, "sleep", sleeps.append)
+    assert transport.read(snap.base) == "ok"
+    assert sleeps == [120, 240]
+
+    def denied(url):
+        raise HTTPError(url, 403, "Forbidden", {}, None)
+
+    monkeypatch.setattr(transport.fetcher, "get", denied)
+    with pytest.raises(acquire.AccessStopped):
+        transport.read(snap.base)

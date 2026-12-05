@@ -13,6 +13,11 @@ class Snapshot:
         spec = json.loads(manifest.read_text())
         self.root = manifest.resolve().parent
         self.edition = spec["editions"][year]
+        if (
+            not re.fullmatch(r"\d{4}-\d{2}", year)
+            or int(year[-2:]) != (int(year[:4]) + 1) % 100
+        ):
+            raise ValueError("Expected a consecutive academic year such as 2026-27")
         self.year = year
         self.transport = None
         self.access = spec["access"]
@@ -23,7 +28,9 @@ class Snapshot:
             "permission-cleared",
         }:
             raise ValueError("Snapshot requires documented local processing rights")
-        self.base = self.edition["undergraduateIndex"]
+        self.base = (
+            self.edition.get("undergraduateIndex") or self.edition["landingPage"]
+        )
         self.host = urlsplit(self.base).hostname
         self.catalog = self.param(self.base, "catoid")
         if not self.catalog or urlsplit(self.base).scheme != "https":
@@ -57,7 +64,23 @@ class Snapshot:
         )
 
     def discover(self):
-        pending = [self.base]
+        if "undergraduateIndex" in self.edition:
+            pending = [self.base]
+        else:
+            page = self.page(self.base)
+            pending = [
+                target
+                for anchor, target in self.links(page, self.base)
+                if self.same_edition(target)
+                and re.fullmatch(
+                    r"undergraduate (?:programs|programs of study|degrees and programs)",
+                    anchor.get_text(" ", strip=True),
+                    re.IGNORECASE,
+                )
+            ]
+            if not pending:
+                return {}, ["Missing undergraduate index link on " + self.base]
+        index_navs = {self.param(url, "navoid") for url in pending}
         seen, programs, issues = set(), {}, []
         while pending:
             url = pending.pop()
@@ -103,9 +126,15 @@ class Snapshot:
                         issues.append(f"Conflicting index entries: {key}")
                     else:
                         programs[key] = record
-                elif path.endswith("/content.php") and self.param(
-                    target, "navoid"
-                ) == self.param(self.base, "navoid"):
+                elif path.endswith("/content.php") and (
+                    self.param(target, "navoid") in index_navs
+                    or re.fullmatch(
+                        r"(?:Faculty of .+|Undergraduate programs(?: in .+)?)",
+                        anchor.get_text(" ", strip=True),
+                        re.IGNORECASE,
+                    )
+                ):
+                    index_navs.add(self.param(target, "navoid"))
                     pending.append(target)
                 else:
                     issues.append(f"Review index link: {target}")
