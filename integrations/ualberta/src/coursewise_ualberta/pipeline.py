@@ -4,6 +4,7 @@ uv run ualberta-fetch [--subjects ACCTG,MATH [--refresh]]
 
 Hand-written rules in integrations/ualberta/data/fixes.json ({"CODE 101": rule}, git-ignored)
 override the parser for those course codes. Pages are cached in integrations/ualberta/cache/ forever: use --refresh for fresh pages.
+After writing, prints prerequisite course codes missing from the dataset (no extra requests).
 """
 
 import argparse
@@ -16,7 +17,7 @@ from tempfile import TemporaryDirectory
 
 from jsonschema import Draft202012Validator
 
-from coursewise_ualberta import catalogue
+from coursewise_ualberta import catalogue, cross_refs
 from coursewise_ualberta.fetch import Disallowed, PoliteFetcher
 from coursewise_ualberta.prerequisites import parse_prerequisite
 
@@ -256,3 +257,5 @@ def main() -> None:
         parse=parse_prerequisite,
     )
     print(f"wrote {len(courses)} courses to {INTEGRATION / 'data'}")
+    manifest = json.loads((INTEGRATION / "data/manifest.json").read_text())
+    print(cross_refs.report(courses, manifest["subjects"]))
