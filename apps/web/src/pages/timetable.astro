@@ -1,0 +1,17 @@
+---
+// Timetable builder: compares conflict-free schedule options for a term's planned courses.
+import { TimetableBuilder } from "../components/TimetableBuilder.tsx";
+import Page from "../layouts/Page.astro";
+import { courses } from "../lib/courses.ts";
+import { sections } from "../lib/sections.ts";
+
+const timetableCourses = courses.map(({ code, title, calendarYear }) => ({
+  code,
+  title,
+  calendarYear,
+}));
+---
+
+<Page title="Timetable" current="timetable">
+  <TimetableBuilder client:load courses={timetableCourses} sections={sections} />
+</Page>
