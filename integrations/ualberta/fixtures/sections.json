@@ -1,0 +1,294 @@
+[
+  {
+    "id": "syn-101-fall-2026-lec-a1",
+    "courseCode": "SYN 101",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 600,
+        "endMinutes": 650,
+        "location": "Synthesis Hall 101"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-101#fall-2026-a1"
+  },
+  {
+    "id": "syn-101-fall-2026-lec-a2",
+    "courseCode": "SYN 101",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LEC",
+    "section": "A2",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 660,
+        "endMinutes": 740,
+        "location": "Synthesis Hall 104"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-101#fall-2026-a2"
+  },
+  {
+    "id": "syn-101-fall-2026-lab-d01",
+    "courseCode": "SYN 101",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LAB",
+    "section": "D01",
+    "meetings": [
+      {
+        "days": ["Tue"],
+        "startMinutes": 840,
+        "endMinutes": 950,
+        "location": "Synthesis Lab 201"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-101#fall-2026-d01"
+  },
+  {
+    "id": "syn-101-fall-2026-lab-d02",
+    "courseCode": "SYN 101",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LAB",
+    "section": "D02",
+    "meetings": [
+      {
+        "days": ["Thu"],
+        "startMinutes": 840,
+        "endMinutes": 950,
+        "location": "Synthesis Lab 201"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-101#fall-2026-d02"
+  },
+  {
+    "id": "exm-130-fall-2026-lec-a1",
+    "courseCode": "EXM 130",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 600,
+        "endMinutes": 650,
+        "location": "Examples Centre 110"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/exm-130#fall-2026-a1"
+  },
+  {
+    "id": "exm-130-fall-2026-lec-a2",
+    "courseCode": "EXM 130",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LEC",
+    "section": "A2",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 720,
+        "endMinutes": 770,
+        "location": "Examples Centre 112"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/exm-130#fall-2026-a2"
+  },
+  {
+    "id": "syn-201-fall-2026-lec-a1",
+    "courseCode": "SYN 201",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 660,
+        "endMinutes": 740,
+        "location": "Synthesis Hall 210"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-201#fall-2026-a1"
+  },
+  {
+    "id": "syn-210-fall-2026-lab-d01",
+    "courseCode": "SYN 210",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LAB",
+    "section": "D01",
+    "meetings": [
+      {
+        "days": ["Wed"],
+        "startMinutes": 840,
+        "endMinutes": 1010,
+        "location": "Synthesis Lab 205"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-210#fall-2026-d01"
+  },
+  {
+    "id": "syn-301-fall-2026-lec-a1",
+    "courseCode": "SYN 301",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 780,
+        "endMinutes": 830,
+        "location": "Synthesis Hall 305"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-301#fall-2026-a1"
+  },
+  {
+    "id": "syn-340-fall-2026-sem-s1",
+    "courseCode": "SYN 340",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "SEM",
+    "section": "S1",
+    "meetings": [
+      {
+        "days": ["Thu"],
+        "startMinutes": 840,
+        "endMinutes": 1010,
+        "location": "Synthesis Hall 320"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-340#fall-2026-s1"
+  },
+  {
+    "id": "syn-399-fall-2026-sem-s1",
+    "courseCode": "SYN 399",
+    "calendarYear": "2026-27",
+    "term": { "season": "Fall", "year": 2026 },
+    "component": "SEM",
+    "section": "S1",
+    "meetings": [],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-399#fall-2026-s1"
+  },
+  {
+    "id": "syn-101-winter-2027-lec-b1",
+    "courseCode": "SYN 101",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "LEC",
+    "section": "B1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 540,
+        "endMinutes": 590,
+        "location": "Synthesis Hall 101"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-101#winter-2027-b1"
+  },
+  {
+    "id": "syn-202-winter-2027-lec-b1",
+    "courseCode": "SYN 202",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "LEC",
+    "section": "B1",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 570,
+        "endMinutes": 650,
+        "location": "Synthesis Hall 202"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-202#winter-2027-b1"
+  },
+  {
+    "id": "syn-202-winter-2027-lab-h01",
+    "courseCode": "SYN 202",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "LAB",
+    "section": "H01",
+    "meetings": [
+      {
+        "days": ["Wed"],
+        "startMinutes": 840,
+        "endMinutes": 950,
+        "location": "Synthesis Lab 201"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-202#winter-2027-h01"
+  },
+  {
+    "id": "exm-135-winter-2027-lec-b1",
+    "courseCode": "EXM 135",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "LEC",
+    "section": "B1",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 570,
+        "endMinutes": 650,
+        "location": "Examples Centre 120"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/exm-135#winter-2027-b1"
+  },
+  {
+    "id": "syn-301-winter-2027-lec-b1",
+    "courseCode": "SYN 301",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "LEC",
+    "section": "B1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 660,
+        "endMinutes": 710,
+        "location": "Synthesis Hall 305"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-301#winter-2027-b1"
+  },
+  {
+    "id": "syn-350-winter-2027-lec-b1",
+    "courseCode": "SYN 350",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "LEC",
+    "section": "B1",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 750,
+        "endMinutes": 830,
+        "location": "Synthesis Hall 310"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-350#winter-2027-b1"
+  },
+  {
+    "id": "syn-399-winter-2027-sem-s2",
+    "courseCode": "SYN 399",
+    "calendarYear": "2026-27",
+    "term": { "season": "Winter", "year": 2027 },
+    "component": "SEM",
+    "section": "S2",
+    "meetings": [],
+    "officialUrl": "https://catalogue.example.edu/courses/syn-399#winter-2027-s2"
+  }
+]

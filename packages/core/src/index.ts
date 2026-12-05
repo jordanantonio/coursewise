@@ -52,3 +52,28 @@ export {
   requirementParts,
 } from "./requirements.ts";
 export { searchCourses } from "./search.ts";
+export type {
+  Meeting,
+  Section,
+  SectionComponent,
+  SectionTermSeason,
+  Weekday,
+} from "./section.generated.ts";
+export {
+  availableTerms,
+  type ComponentSlot,
+  findConflicts,
+  formatMeeting,
+  formatSectionMeetings,
+  formatTime,
+  generateTimetables,
+  meetingsOverlap,
+  type ScheduleConflict,
+  sectionLabel,
+  sectionsConflict,
+  sectionsForTerm,
+  slotKey,
+  type TimetableOption,
+  type TimetableResult,
+  weekdays,
+} from "./timetable.ts";

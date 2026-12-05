@@ -17,10 +17,19 @@ PROGRAMS = json.loads(
 )
 program_validator = Draft202012Validator(PROGRAM_SCHEMA)
 
+SECTION_SCHEMA = json.loads(
+    (ROOT / "packages/core/schema/section.schema.json").read_text()
+)
+SECTIONS = json.loads(
+    (ROOT / "integrations/ualberta/fixtures/sections.json").read_text()
+)
+section_validator = Draft202012Validator(SECTION_SCHEMA)
+
 
 def test_schema_is_valid():
     Draft202012Validator.check_schema(SCHEMA)
     Draft202012Validator.check_schema(PROGRAM_SCHEMA)
+    Draft202012Validator.check_schema(SECTION_SCHEMA)
 
 
 @pytest.mark.parametrize("course", COURSES, ids=lambda c: c["code"])
@@ -43,3 +52,13 @@ def test_fixture_matches_program_schema(program):
 def test_program_schema_rejects_unknown_group_kind():
     program = {**PROGRAMS[0], "groups": [{"kind": "gpa", "id": "g", "label": "GPA"}]}
     assert not program_validator.is_valid(program)
+
+
+@pytest.mark.parametrize("section", SECTIONS, ids=lambda s: s["id"])
+def test_fixture_matches_section_schema(section):
+    section_validator.validate(section)
+
+
+def test_section_schema_rejects_unknown_component():
+    section = {**SECTIONS[0], "component": "WORKSHOP"}
+    assert not section_validator.is_valid(section)
