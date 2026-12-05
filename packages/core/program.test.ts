@@ -21,7 +21,7 @@ const makeCourse = (
 });
 
 const makePlan = (courses: string[]): Plan => ({
-  version: 2,
+  version: 3,
   calendarYear: "2026-27",
   terms:
     courses.length === 0

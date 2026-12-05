@@ -20,11 +20,18 @@ export interface PlanProgram {
  */
 export interface Plan {
   /** Bump on format changes; loading must migrate older versions. */
-  version: 2;
+  version: 3;
   /** e.g. "2026-27": the calendar whose course rules the plan is checked against. */
   calendarYear: string;
-  /** Optional program and entry calendar year for degree progress. */
-  program?: PlanProgram;
+  /**
+   * Programs checked for degree progress (e.g. a major and a minor), one per id, the primary
+   * first. Omitted when none is selected.
+   */
+  programs?: PlanProgram[];
+  /**
+   * Pinned timetable sections: `${termLabel(term)}::${slotKey}` to section id. Omitted when empty.
+   */
+  pinnedSections?: Record<string, string>;
   /** Sorted by term, one entry per term, no empty terms. */
   terms: { term: Term; status: "taken" | "planned"; courses: string[] }[];
 }
@@ -159,16 +166,74 @@ export function summarize(results: RequirementResult[]): ResultState | "none" {
   return results.reduce<ResultState>((w, r) => (rank[r.state] > rank[w] ? r.state : w), "met");
 }
 
-export const emptyPlan = (calendarYear: string): Plan => ({ version: 2, calendarYear, terms: [] });
+export const emptyPlan = (calendarYear: string): Plan => ({ version: 3, calendarYear, terms: [] });
 
-/** Sets or clears the plan's selected program and entry calendar year. */
-export function setPlanProgram(plan: Plan, program: PlanProgram | undefined): Plan {
-  if (!program) {
-    const { program: _, ...rest } = plan;
-    return rest;
-  }
-  return { ...plan, program };
+/** Sets the plan's programs, keeping the first of each id; an empty list removes the field. */
+export function setPlanPrograms(plan: Plan, programs: readonly PlanProgram[]): Plan {
+  const { programs: _, ...rest } = plan;
+  const unique = programs.filter((p, i) => programs.findIndex((q) => q.id === p.id) === i);
+  return unique.length > 0 ? { ...rest, programs: unique } : rest;
 }
+
+/**
+ * Sets or clears the primary (first) program. A program already on the plan moves to the front;
+ * clearing it leaves the other programs, the next one becoming primary.
+ */
+export function setPlanProgram(plan: Plan, program: PlanProgram | undefined): Plan {
+  const [, ...others] = plan.programs ?? [];
+  return setPlanPrograms(
+    plan,
+    program ? [program, ...others.filter((p) => p.id !== program.id)] : others,
+  );
+}
+
+/** Adds a program after the others, or updates the entry year of one already on the plan. */
+export const addPlanProgram = (plan: Plan, program: PlanProgram): Plan =>
+  plan.programs?.some((p) => p.id === program.id)
+    ? setPlanPrograms(
+        plan,
+        plan.programs.map((p) => (p.id === program.id ? program : p)),
+      )
+    : setPlanPrograms(plan, [...(plan.programs ?? []), program]);
+
+/** Removes a program by id. */
+export const removePlanProgram = (plan: Plan, id: string): Plan =>
+  setPlanPrograms(
+    plan,
+    (plan.programs ?? []).filter((p) => p.id !== id),
+  );
+
+const pinPrefix = (term: Term) => `${termLabel(term)}::`;
+
+const withPins = (plan: Plan, pins: Record<string, string>): Plan => {
+  const { pinnedSections: _, ...rest } = plan;
+  return Object.keys(pins).length > 0 ? { ...rest, pinnedSections: pins } : rest;
+};
+
+/** Pins a section for a term's slot (a `slotKey`), or unpins it when `sectionId` is empty. */
+export function setPinnedSection(plan: Plan, term: Term, slot: string, sectionId?: string): Plan {
+  const { [`${pinPrefix(term)}${slot}`]: _, ...pins } = plan.pinnedSections ?? {};
+  return withPins(plan, sectionId ? { ...pins, [`${pinPrefix(term)}${slot}`]: sectionId } : pins);
+}
+
+/** Clears pinned sections for one term, or for every term when none is given. */
+export const clearPinnedSections = (plan: Plan, term?: Term): Plan =>
+  withPins(
+    plan,
+    term
+      ? Object.fromEntries(
+          Object.entries(plan.pinnedSections ?? {}).filter(([k]) => !k.startsWith(pinPrefix(term))),
+        )
+      : {},
+  );
+
+/** A term's pins keyed by `slotKey`, as `generateTimetables` takes them. */
+export const pinnedSectionsForTerm = (plan: Plan, term: Term): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(plan.pinnedSections ?? {})
+      .filter(([k]) => k.startsWith(pinPrefix(term)))
+      .map(([k, id]) => [k.slice(pinPrefix(term).length), id]),
+  );
 
 /** The earliest term a course is in, if it's in the plan. */
 export const termOf = (plan: Plan, code: string) => courseEntry(plan, code)?.term;
@@ -312,9 +377,21 @@ function isPlanProgram(value: unknown): value is PlanProgram {
 export function isPlan(value: unknown): value is Plan {
   const plan = value as Plan | null;
   return (
-    plan?.version === 2 &&
+    plan?.version === 3 &&
     calendarYearPattern.test(plan.calendarYear) &&
-    (plan.program === undefined || isPlanProgram(plan.program)) &&
+    (plan.programs === undefined ||
+      (Array.isArray(plan.programs) &&
+        plan.programs.length > 0 &&
+        plan.programs.every(isPlanProgram) &&
+        new Set(plan.programs.map((p) => p.id)).size === plan.programs.length)) &&
+    (plan.pinnedSections === undefined ||
+      (plan.pinnedSections !== null &&
+        typeof plan.pinnedSections === "object" &&
+        !Array.isArray(plan.pinnedSections) &&
+        Object.keys(plan.pinnedSections).length > 0 &&
+        Object.entries(plan.pinnedSections).every(
+          ([k, id]) => k.includes("::") && typeof id === "string" && id.length > 0,
+        ))) &&
     Array.isArray(plan.terms) &&
     plan.terms.every(
       (t) =>
@@ -327,14 +404,18 @@ export function isPlan(value: unknown): value is Plan {
   );
 }
 
-/** Migrates a v0, v1, or v2 plan object to the current Plan version, or null if invalid. */
+/** Migrates a v0, v1, v2, or v3 plan object to the current Plan version, or null if invalid. */
 export function migratePlan(value: unknown): Plan | null {
   if (value === null || typeof value !== "object" || value.constructor !== Object) return null;
-  const raw = value as Record<string, unknown>;
+  let raw = value as Record<string, unknown>;
   // Version 0 had no `version` field; version 1 predates optional `program`.
-  const migrated: unknown =
-    raw.version === undefined || raw.version === 1 ? { ...raw, version: 2 } : raw;
-  return isPlan(migrated) ? migrated : null;
+  if (raw.version === undefined || raw.version === 1) raw = { ...raw, version: 2 };
+  // Version 2 had one optional `program`; version 3 has a `programs` list.
+  if (raw.version === 2 && !("programs" in raw)) {
+    const { program, ...rest } = raw;
+    raw = { ...rest, version: 3, ...(program === undefined ? {} : { programs: [program] }) };
+  }
+  return isPlan(raw) ? raw : null;
 }
 
 /** The text of an exported plan file (pretty JSON, so a student can read it). */
@@ -355,7 +436,7 @@ export function readPlanFile(
   } catch {
     file = null;
   }
-  if (typeof file?.version === "number" && file.version > 2) {
+  if (typeof file?.version === "number" && file.version > 3) {
     return { error: `This plan was saved by a newer version of Coursewise. ${unchanged}` };
   }
   const plan = migratePlan(file);

@@ -2,20 +2,26 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   addCourse,
+  addPlanProgram,
   type Course,
   checkCourse,
+  clearPinnedSections,
   emptyPlan,
   isPlan,
   migratePlan,
   moveCourse,
   moveTargets,
   type Plan,
+  pinnedSectionsForTerm,
   planFile,
   planSummary,
   type ResultState,
   readPlanFile,
   removeCourse,
+  removePlanProgram,
+  setPinnedSection,
   setPlanProgram,
+  setPlanPrograms,
   setTermStatus,
   summarize,
   termOf,
@@ -25,10 +31,12 @@ import {
 const course = (code: string, rule: Course["rule"], wording: string | null = "…") =>
   ({ code, rule, prerequisiteWording: rule === null ? wording : "…" }) as Course;
 
-const plan = (...terms: Plan["terms"]): Plan => ({ version: 2, calendarYear: "2026-27", terms });
+const plan = (...terms: Plan["terms"]): Plan => ({ version: 3, calendarYear: "2026-27", terms });
 
 const fall26 = { season: "Fall", year: 2026 } as const;
 const winter27 = { season: "Winter", year: 2027 } as const;
+const major = { id: "example/bsc-synthesis", entryYear: "2026-27" };
+const minor = { id: "example/minor-examples", entryYear: "2025-26" };
 
 describe("checkCourse", () => {
   test("a course taken earlier is met", () => {
@@ -556,29 +564,109 @@ describe("isPlan", () => {
       id: "example/bsc-synthesis",
       entryYear: "2025-26",
     });
-    expect(withProgram.program).toEqual({
-      id: "example/bsc-synthesis",
-      entryYear: "2025-26",
-    });
+    expect(withProgram.programs).toEqual([{ id: "example/bsc-synthesis", entryYear: "2025-26" }]);
     expect(setPlanProgram(withProgram, undefined)).toEqual(p);
+  });
+
+  test("accepts a saved plan with several programs and pinned sections", () => {
+    const p = setPinnedSection(
+      addPlanProgram(setPlanProgram(plan(), major), minor),
+      fall26,
+      "SYN 101:LEC",
+      "syn-101-a1",
+    );
+    expect(isPlan(p)).toBe(true);
   });
 
   test.each([
     ["nothing", null],
-    ["another version", { version: 3, calendarYear: "2026-27", terms: [] }],
-    ["a bad calendar year", { version: 2, calendarYear: "next year", terms: [] }],
-    ["a bad program id", { ...plan(), program: { id: "", entryYear: "2026-27" } }],
-    [
-      "a bad program entry year",
-      { ...plan(), program: { id: "example/bsc-synthesis", entryYear: "2026" } },
-    ],
     ["a term without courses", term({ courses: undefined })],
     ["an unknown season", term({ term: { season: "Autumn", year: 2026 } })],
     ["a year that isn't a number", term({ term: { season: "Fall", year: "2026" } })],
     ["an unknown status", term({ status: "dropped" })],
     ["a course that isn't a code", term({ courses: [301] })],
+    ["another version", { version: 4, calendarYear: "2026-27", terms: [] }],
+    ["a v2 plan", { version: 2, calendarYear: "2026-27", terms: [] }],
+    ["a bad calendar year", { version: 3, calendarYear: "next year", terms: [] }],
+    ["a bad program id", { ...plan(), programs: [{ id: "", entryYear: "2026-27" }] }],
+    [
+      "a bad program entry year",
+      { ...plan(), programs: [{ id: "example/bsc-synthesis", entryYear: "2026" }] },
+    ],
+    ["an empty program list", { ...plan(), programs: [] }],
+    ["the same program twice", { ...plan(), programs: [major, major] }],
+    ["programs that aren't a list", { ...plan(), programs: major }],
+    ["empty pins", { ...plan(), pinnedSections: {} }],
+    ["a pin that isn't a section id", { ...plan(), pinnedSections: { "Fall 2026::X:LEC": 3 } }],
+    ["a pin key without a term", { ...plan(), pinnedSections: { "X:LEC": "x" } }],
   ])("rejects %s", (_, value) => {
     expect(isPlan(value)).toBe(false);
+  });
+});
+
+describe("plan programs", () => {
+  test("addPlanProgram appends a second program and updates one already there", () => {
+    const both = addPlanProgram(setPlanProgram(plan(), major), minor);
+    expect(both.programs).toEqual([major, minor]);
+    const moved = addPlanProgram(both, { ...major, entryYear: "2025-26" });
+    expect(moved.programs).toEqual([{ ...major, entryYear: "2025-26" }, minor]);
+    expect(addPlanProgram(plan(), minor).programs).toEqual([minor]);
+  });
+
+  test("removePlanProgram removes by id and drops the field when none are left", () => {
+    const both = setPlanPrograms(plan(), [major, minor]);
+    expect(removePlanProgram(both, major.id).programs).toEqual([minor]);
+    expect(removePlanProgram(removePlanProgram(both, major.id), minor.id)).toEqual(plan());
+    expect(removePlanProgram(both, "nothing")).toEqual(both);
+  });
+
+  test("setPlanPrograms keeps the first of each id and omits an empty list", () => {
+    const p = setPlanPrograms(plan(), [major, minor, { ...major, entryYear: "2025-26" }]);
+    expect(p.programs).toEqual([major, minor]);
+    expect(setPlanPrograms(p, [])).toEqual(plan());
+  });
+
+  test("setPlanProgram replaces only the primary and moves a chosen additional program first", () => {
+    const both = setPlanPrograms(plan(), [major, minor]);
+    const other = { id: "example/bsc-other", entryYear: "2026-27" };
+    expect(setPlanProgram(both, other).programs).toEqual([other, minor]);
+    expect(setPlanProgram(both, minor).programs).toEqual([minor]);
+    expect(setPlanProgram(both, undefined).programs).toEqual([minor]);
+  });
+});
+
+describe("pinned sections", () => {
+  test("pins persist per term, keyed by term and slot, and unpin cleanly", () => {
+    let p = setPinnedSection(plan(), fall26, "SYN 101:LEC", "a1");
+    p = setPinnedSection(p, fall26, "SYN 101:LAB", "b1");
+    p = setPinnedSection(p, winter27, "SYN 101:LEC", "a2");
+    expect(p.pinnedSections).toEqual({
+      "Fall 2026::SYN 101:LEC": "a1",
+      "Fall 2026::SYN 101:LAB": "b1",
+      "Winter 2027::SYN 101:LEC": "a2",
+    });
+    expect(pinnedSectionsForTerm(p, fall26)).toEqual({ "SYN 101:LEC": "a1", "SYN 101:LAB": "b1" });
+    expect(pinnedSectionsForTerm(p, { season: "Summer", year: 2027 })).toEqual({});
+    expect(pinnedSectionsForTerm(setPinnedSection(p, fall26, "SYN 101:LEC", "a3"), fall26)).toEqual(
+      { "SYN 101:LEC": "a3", "SYN 101:LAB": "b1" },
+    );
+    expect(pinnedSectionsForTerm(setPinnedSection(p, fall26, "SYN 101:LAB"), fall26)).toEqual({
+      "SYN 101:LEC": "a1",
+    });
+  });
+
+  test("clearPinnedSections clears one term or all, omitting the field when empty", () => {
+    const p = setPinnedSection(
+      setPinnedSection(plan(), fall26, "A:LEC", "a"),
+      winter27,
+      "A:LEC",
+      "b",
+    );
+    expect(clearPinnedSections(p, fall26).pinnedSections).toEqual({ "Winter 2027::A:LEC": "b" });
+    expect(clearPinnedSections(p)).toEqual(plan());
+    expect(
+      setPinnedSection(setPinnedSection(plan(), fall26, "A:LEC", "a"), fall26, "A:LEC"),
+    ).toEqual(plan());
   });
 });
 
@@ -587,6 +675,16 @@ describe("plan files", () => {
     { term: { season: "Fall", year: 2025 }, status: "taken", courses: ["EXM 130"] },
     { term: fall26, status: "planned", courses: ["SYN 101", "SYN 201"] },
   );
+
+  test("an exported plan reads back exactly, including programs and pinned sections", () => {
+    const full = setPinnedSection(
+      setPlanPrograms(saved, [major, minor]),
+      fall26,
+      "SYN 101:LEC",
+      "syn-101-a1",
+    );
+    expect(readPlanFile(planFile(full), "2026-27")).toEqual({ plan: full });
+  });
 
   test("an exported plan reads back exactly, including a selected program", () => {
     expect(readPlanFile(planFile(saved), "2026-27")).toEqual({ plan: saved });
@@ -597,16 +695,32 @@ describe("plan files", () => {
     expect(readPlanFile(planFile(withProgram), "2026-27")).toEqual({ plan: withProgram });
   });
 
-  test("a v0 file from before plans had a version migrates to version 2", () => {
+  test("a v0 file from before plans had a version migrates to version 3", () => {
     // Synthetic fixture: the same plan as `saved`, written before the `version` field existed.
     const v0 = readFileSync(new URL("fixtures/plan-v0.json", import.meta.url), "utf8");
     expect(readPlanFile(v0, "2026-27")).toEqual({ plan: saved });
   });
 
-  test("a v1 file from before program selection migrates to version 2", () => {
+  test("a v1 file from before program selection migrates to version 3", () => {
     const v1 = readFileSync(new URL("fixtures/plan-v1.json", import.meta.url), "utf8");
     expect(readPlanFile(v1, "2026-27")).toEqual({ plan: saved });
     expect(migratePlan(JSON.parse(v1))).toEqual(saved);
+  });
+
+  test("a v2 file with one program migrates to version 3 with that program in the list", () => {
+    const v2 = readFileSync(new URL("fixtures/plan-v2.json", import.meta.url), "utf8");
+    const expected = setPlanProgram(saved, { id: "example/bsc-synthesis", entryYear: "2025-26" });
+    expect(expected.programs).toEqual([{ id: "example/bsc-synthesis", entryYear: "2025-26" }]);
+    expect(readPlanFile(v2, "2026-27")).toEqual({ plan: expected });
+    expect(migratePlan(JSON.parse(v2))).toEqual(expected);
+    const { program: _, ...noProgram } = JSON.parse(v2);
+    expect(migratePlan(noProgram)).toEqual(saved);
+  });
+
+  test("a v2 plan with a bad program is rejected rather than migrated", () => {
+    expect(migratePlan({ ...JSON.parse(planFile(saved)), version: 2, program: { id: "" } })).toBe(
+      null,
+    );
   });
 
   const unchanged = "Nothing was imported, and your plan hasn't changed.";
@@ -628,7 +742,7 @@ describe("plan files", () => {
     ["an empty term", planFile(plan({ ...twice, courses: [] })), notAPlan],
     [
       "a newer version",
-      planFile({ ...saved, version: 3 } as unknown as Plan),
+      planFile({ ...saved, version: 4 } as unknown as Plan),
       `This plan was saved by a newer version of Coursewise. ${unchanged}`,
     ],
     [

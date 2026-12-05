@@ -1,9 +1,12 @@
 import {
   availableTerms,
   type Course,
+  clearPinnedSections,
   formatSectionMeetings,
   generateTimetables,
+  pinnedSectionsForTerm,
   type Section,
+  setPinnedSection,
   type Term,
   termLabel,
   termOrder,
@@ -39,7 +42,7 @@ export function TimetableBuilder({
   sections: Section[];
 }) {
   const calendarYear = courses[0]?.calendarYear ?? "";
-  const [plan] = usePlan(calendarYear);
+  const [plan, save] = usePlan(calendarYear);
   const termChoices = useMemo(() => {
     const map = new Map<number, Term>();
     for (const t of availableTerms(sections)) map.set(termOrder(t), t);
@@ -51,7 +54,6 @@ export function TimetableBuilder({
   }, [sections, plan]);
 
   const [selectedTermOrder, setSelectedTermOrder] = useState<number | null>(null);
-  const [pinned, setPinned] = useState<Record<string, string>>({});
   const [selectedView, setSelectedView] = useState("List");
   const [optionIndex, setOptionIndex] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: "", n: 0 });
@@ -70,11 +72,16 @@ export function TimetableBuilder({
     return termChoices[0] ?? null;
   }, [selectedTermOrder, termChoices, plan]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset pins and index when active term changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the option index when the active term changes
   useEffect(() => {
-    setPinned({});
     setOptionIndex(0);
   }, [activeTerm ? termOrder(activeTerm) : -1]);
+
+  // Pins are saved in the plan per term, so they survive reloads and plan export and import.
+  const pinned = useMemo(
+    () => (plan && activeTerm ? pinnedSectionsForTerm(plan, activeTerm) : {}),
+    [plan, activeTerm],
+  );
 
   const plannedCodes = useMemo(() => {
     if (!plan || !activeTerm) return [];
@@ -99,23 +106,17 @@ export function TimetableBuilder({
   };
 
   const updatePin = (slotKey: string, sectionId: string, label: string) => {
-    setPinned((prev) => {
-      const next = { ...prev };
-      if (!sectionId) {
-        delete next[slotKey];
-      } else {
-        next[slotKey] = sectionId;
-      }
-      return next;
-    });
+    if (!plan || !activeTerm) return;
+    save(setPinnedSection(plan, activeTerm, slotKey, sectionId));
     setOptionIndex(0);
     announce(label);
   };
 
   const clearPins = () => {
-    setPinned({});
+    if (!plan || !activeTerm) return;
+    save(clearPinnedSections(plan, activeTerm));
     setOptionIndex(0);
-    announce("Cleared all pinned section choices.");
+    announce(`Cleared pinned section choices for ${termLabel(activeTerm)}.`);
   };
 
   const stepOption = (nextIndex: number) => {
