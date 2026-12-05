@@ -1,0 +1,92 @@
+[
+  {
+    "id": "syn-101-rev-01",
+    "courseCode": "SYN 101",
+    "instructor": "Dr. Jordan Chen",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 5, "clarity": 5, "workload": 2, "assessment": 5 },
+    "comment": "Well-paced introduction with worked examples each lecture and predictable weekly labs.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-101-rev-02",
+    "courseCode": "SYN 101",
+    "instructor": "Dr. Jordan Chen",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 4, "clarity": 5, "workload": 3, "assessment": 4 },
+    "comment": null,
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-101-rev-03",
+    "courseCode": "SYN 101",
+    "instructor": "Prof. Morgan Ellis",
+    "term": { "season": "Winter", "year": 2026 },
+    "ratings": { "overall": 4, "clarity": 4, "workload": 3, "assessment": 4 },
+    "comment": "Lab guides are thorough and TAs answer questions quickly during office hours.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-201-rev-01",
+    "courseCode": "SYN 201",
+    "instructor": "Dr. Alex Rivera",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 4, "clarity": 4, "workload": 4, "assessment": 4 },
+    "comment": "Builds directly on SYN 101 problem sets; review the final two chapters before midterm week.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-201-rev-02",
+    "courseCode": "SYN 201",
+    "instructor": "Dr. Alex Rivera",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 5, "clarity": 5, "workload": 3, "assessment": 5 },
+    "comment": null,
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-301-rev-01",
+    "courseCode": "SYN 301",
+    "instructor": "Dr. Alex Rivera",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 5, "clarity": 5, "workload": 3, "assessment": 4 },
+    "comment": "Clear step-by-step derivations in lecture and realistic practice exams.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-301-rev-02",
+    "courseCode": "SYN 301",
+    "instructor": "Dr. Alex Rivera",
+    "term": { "season": "Winter", "year": 2026 },
+    "ratings": { "overall": 4, "clarity": 4, "workload": 4, "assessment": 4 },
+    "comment": null,
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-301-rev-03",
+    "courseCode": "SYN 301",
+    "instructor": "Prof. Samira Patel",
+    "term": { "season": "Winter", "year": 2026 },
+    "ratings": { "overall": 4, "clarity": 4, "workload": 5, "assessment": 3 },
+    "comment": "The term project is rewarding but takes steady weekly effort, especially near week ten.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "syn-301-rev-04",
+    "courseCode": "SYN 301",
+    "instructor": "Prof. Samira Patel",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 3, "clarity": 4, "workload": 4, "assessment": 4 },
+    "comment": null,
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "exm-130-rev-01",
+    "courseCode": "EXM 130",
+    "instructor": "Prof. Morgan Ellis",
+    "term": { "season": "Fall", "year": 2025 },
+    "ratings": { "overall": 5, "clarity": 4, "workload": 2, "assessment": 5 },
+    "comment": "Short weekly exercises make the final exam feel manageable.",
+    "moderationStatus": "approved"
+  }
+]

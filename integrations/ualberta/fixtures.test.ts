@@ -1,15 +1,18 @@
 import courseSchema from "@coursewise/core/course.schema.json" with { type: "json" };
 import programSchema from "@coursewise/core/program.schema.json" with { type: "json" };
+import reviewSchema from "@coursewise/core/review.schema.json" with { type: "json" };
 import sectionSchema from "@coursewise/core/section.schema.json" with { type: "json" };
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { expect, test } from "vitest";
 import courses from "./fixtures/courses.json" with { type: "json" };
 import programs from "./fixtures/programs.json" with { type: "json" };
+import reviews from "./fixtures/reviews.json" with { type: "json" };
 import sections from "./fixtures/sections.json" with { type: "json" };
 
 const ajv = new Ajv2020({ allErrors: true });
 const validate = ajv.compile(courseSchema);
 const validateProgram = ajv.compile(programSchema);
+const validateReview = ajv.compile(reviewSchema);
 const validateSection = ajv.compile(sectionSchema);
 
 test.each(courses.map((course) => [course.code, course]))(
@@ -82,4 +85,29 @@ test("the section schema rejects an unknown component or weekday", () => {
     meetings: [{ days: ["Funday"], startMinutes: 600, endMinutes: 650 }],
   };
   expect(validateSection(badDay)).toBe(false);
+});
+
+test.each(reviews.map((review) => [review.id, review]))(
+  "%s matches the review schema",
+  (_, review) => {
+    expect(validateReview(review), JSON.stringify(validateReview.errors)).toBe(true);
+  },
+);
+
+test.each(reviews.map((review) => [review.id, review]))(
+  "%s review fixture is synthetic and approved",
+  (_, review) => {
+    expect(review.courseCode).toMatch(/^(SYN|EXM) /);
+    expect(review.moderationStatus).toBe("approved");
+  },
+);
+
+test("the review schema rejects reviewer PII fields and out-of-range ratings", () => {
+  const withPii = { ...reviews[0], reviewerName: "Pat Student" };
+  expect(validateReview(withPii)).toBe(false);
+  const outOfRange = {
+    ...reviews[0],
+    ratings: { ...reviews[0].ratings, overall: 6 },
+  };
+  expect(validateReview(outOfRange)).toBe(false);
 });

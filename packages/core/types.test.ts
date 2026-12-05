@@ -8,6 +8,7 @@ test.each([
   ["course.schema.json", "course.generated.ts"],
   ["program.schema.json", "program.generated.ts"],
   ["section.schema.json", "section.generated.ts"],
+  ["review.schema.json", "review.generated.ts"],
 ])("%s generated types are up to date", async (schema, generated) => {
   const fresh = await compileFromFile(join(import.meta.dirname, "schema", schema));
   const committed = readFileSync(join(import.meta.dirname, "src", generated), "utf8");

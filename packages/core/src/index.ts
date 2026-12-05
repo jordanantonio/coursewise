@@ -51,6 +51,29 @@ export {
   requirementLines,
   requirementParts,
 } from "./requirements.ts";
+export type {
+  CourseReview,
+  ModerationStatus,
+  RatingScore,
+  ReviewRatings,
+  ReviewTermSeason,
+} from "./review.generated.ts";
+export {
+  type CourseReviewSummary,
+  filterReviews,
+  formatRating,
+  type InstructorReviewSummary,
+  isApprovedReview,
+  type PublicReviewComment,
+  type RatingAverages,
+  type RatingBucket,
+  type RatingDimension,
+  type ReviewFilter,
+  ratingDimensions,
+  ratingDistribution,
+  summarizeCourseReviews,
+  type TermReviewSummary,
+} from "./reviews.ts";
 export { searchCourses } from "./search.ts";
 export type {
   Meeting,
