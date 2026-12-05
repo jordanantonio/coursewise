@@ -33,7 +33,8 @@ class InvalidRecords(ValueError):
 def _calendar_rows(source):
     programs = {}
     with source.open(newline="", encoding="utf-8-sig") as file:
-        for row in csv.DictReader(file):
+        reader = csv.DictReader(file)
+        for row in reader:
             try:
                 meta = {
                     field: row[field].strip()
@@ -73,7 +74,7 @@ def _calendar_rows(source):
                 program["groups"].append(group)
             except (AttributeError, KeyError, ValueError) as error:
                 raise InvalidRecords(
-                    f"{source} line {file.line_num}: {error}"
+                    f"{source} line {reader.line_num}: {error}"
                 ) from error
     if not programs:
         raise InvalidRecords(f"{source}: no calendar requirements")
