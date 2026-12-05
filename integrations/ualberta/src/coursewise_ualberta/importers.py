@@ -8,13 +8,19 @@ into integrations/ualberta/data/ (git-ignored: real data never goes in the repo,
 """
 
 import argparse
+import csv
 import json
+import math
 import sys
+from datetime import date
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from jsonschema import Draft202012Validator
 
-from coursewise_ualberta.pipeline import INTEGRATION
+from coursewise_ualberta.fetch import PoliteFetcher
+from coursewise_ualberta.pipeline import INTEGRATION, REUSE_TERMS
+from coursewise_ualberta.schedules import sections_from_page
 
 SCHEMAS = INTEGRATION.parents[1] / "packages/core/schema"
 DATA = INTEGRATION / "data"
@@ -24,8 +30,78 @@ class InvalidRecords(ValueError):
     """Raised when a source file holds invalid records; the message lists every problem."""
 
 
+def _calendar_rows(source):
+    programs = {}
+    with source.open(newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            try:
+                meta = {
+                    field: row[field].strip()
+                    for field in (
+                        "id",
+                        "calendarYear",
+                        "title",
+                        "officialUrl",
+                        "wording",
+                        "allocation",
+                    )
+                }
+                key = meta["id"], meta["calendarYear"]
+                program = programs.setdefault(key, meta | {"groups": []})
+                if any(program[k] != v for k, v in meta.items()):
+                    raise ValueError("inconsistent program metadata")
+                group = {field: row[field].strip() for field in ("kind", "label")}
+                group["id"] = row["groupId"].strip()
+                if any(g["id"] == group["id"] for g in program["groups"]):
+                    raise ValueError("duplicate groupId")
+                if group["kind"] == "manual":
+                    group["text"] = row["text"].strip()
+                else:
+                    codes = [c.strip() for c in row["courses"].split("|") if c.strip()]
+                    if group["kind"] == "all":
+                        group["courses"] = codes
+                    elif group["kind"] in ("cap", "units"):
+                        units = float(row["units"])
+                        if not math.isfinite(units):
+                            raise ValueError("unit threshold must be finite")
+                        group["maxUnits" if group["kind"] == "cap" else "minUnits"] = (
+                            units
+                        )
+                        group["from"] = {"courses": codes}
+                    else:
+                        raise ValueError("unknown group kind")
+                program["groups"].append(group)
+            except (AttributeError, KeyError, ValueError) as error:
+                raise InvalidRecords(
+                    f"{source} line {reader.line_num}: {error}"
+                ) from error
+    if not programs:
+        raise InvalidRecords(f"{source}: no calendar requirements")
+    return list(programs.values())
+
+
 def import_programs(source_path: Path, out_dir: Path = DATA) -> list[dict]:
+    records = (
+        _calendar_rows(source_path)
+        if source_path.suffix.lower() == ".csv"
+        else json.loads(source_path.read_text())
+    )
+    if isinstance(records, list) and (out_dir / "programs.json").exists():
+        keys = {
+            (p.get("id"), p.get("calendarYear"))
+            for p in records
+            if isinstance(p, dict)
+            and isinstance(p.get("id"), str)
+            and isinstance(p.get("calendarYear"), str)
+        }
+        records += [
+            p
+            for p in json.loads((out_dir / "programs.json").read_text())
+            if (p["id"], p["calendarYear"]) not in keys
+        ]
     return _import(
+        records,
         source_path,
         out_dir / "programs.json",
         "program.schema.json",
@@ -34,7 +110,12 @@ def import_programs(source_path: Path, out_dir: Path = DATA) -> list[dict]:
 
 
 def import_sections(source_path: Path, out_dir: Path = DATA) -> list[dict]:
+    return _write_sections(json.loads(source_path.read_text()), source_path, out_dir)
+
+
+def _write_sections(records, source_path, out_dir):
     return _import(
+        records,
         source_path,
         out_dir / "sections.json",
         "section.schema.json",
@@ -51,8 +132,7 @@ def _meeting_times(section: dict) -> list[str]:
     ]
 
 
-def _import(source_path, out_path, schema_name, *, key, check=lambda r: []):
-    records = json.loads(Path(source_path).read_text())
+def _import(records, source_path, out_path, schema_name, *, key, check=lambda r: []):
     if not isinstance(records, list):
         raise InvalidRecords(f"{source_path}: expected a JSON array of records")
     validator = Draft202012Validator(json.loads((SCHEMAS / schema_name).read_text()))
@@ -76,21 +156,56 @@ def _import(source_path, out_path, schema_name, *, key, check=lambda r: []):
         )
     result = [by_key[k] for k in sorted(by_key)]
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    staged = out_path.with_suffix(".json.tmp")
-    staged.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    with NamedTemporaryFile(mode="w", dir=out_path.parent, delete=False) as file:
+        staged = Path(file.name)
+        file.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     staged.replace(out_path)  # atomic: a failed write never leaves a half-written file
     return result
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m coursewise_ualberta.importers")
-    parser.add_argument("kind", choices=["programs", "sections"])
-    parser.add_argument("source", type=Path)
+    parser.add_argument("kind", choices=["programs", "sections", "catalogue-sections"])
+    parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("--out", type=Path, default=DATA)
     args = parser.parse_args(argv)
     run = import_programs if args.kind == "programs" else import_sections
     try:
-        records = run(args.source, args.out)
+        if args.kind == "catalogue-sections":
+            if args.source:
+                parser.error(
+                    "catalogue-sections reads courses.json from the output directory"
+                )
+            source = args.out / "courses.json"
+            fetcher = PoliteFetcher(args.out / "cache")
+            records = []
+            for course in json.loads(source.read_text()):
+                records.extend(
+                    sections_from_page(
+                        course, fetcher.get(course["officialUrls"]["catalogue"])
+                    )
+                )
+            records = _write_sections(records, source, args.out)
+            args.kind = "sections"
+        elif args.source:
+            records = run(args.source, args.out)
+        else:
+            parser.error("supply a source file")
+        (args.out / f"{args.kind}-manifest.json").write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "importedAt": date.today().isoformat(),
+                    "reuseTerms": REUSE_TERMS,
+                    "recordCount": len(records),
+                    "sources": sorted(
+                        {r["officialUrl"].split("#")[0] for r in records}
+                    ),
+                },
+                indent=2,
+            )
+            + "\n"
+        )
     except InvalidRecords as error:
         sys.exit(str(error))
     print(f"Wrote {len(records)} {args.kind} to {args.out / f'{args.kind}.json'}")

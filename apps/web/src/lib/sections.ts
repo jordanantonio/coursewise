@@ -17,8 +17,8 @@ export function selectSections(
   localData: Section[] | undefined,
   syntheticOnly: boolean,
 ): Section[] {
-  if (localData && !syntheticOnly) return localData;
-  return hasSyntheticCourses(catalogue) ? (fixtures as Section[]) : [];
+  if (syntheticOnly || hasSyntheticCourses(catalogue)) return fixtures as Section[];
+  return localData ?? [];
 }
 
 export const sections = selectSections(courses, local, forceSynthetic);

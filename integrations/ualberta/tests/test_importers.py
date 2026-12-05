@@ -111,3 +111,81 @@ def test_cli_writes_and_reports(tmp_path, capsys):
 def test_cli_exits_with_errors(tmp_path):
     with pytest.raises(SystemExit, match="record 0"):
         main(["programs", str(write(tmp_path, [{}])), "--out", str(tmp_path / "data")])
+
+
+def test_calendar_csv_import_preserves_previous_year(tmp_path):
+    from csv import writer
+
+    previous = PROGRAMS[0]
+    out = tmp_path / "out"
+    import_programs(write(tmp_path, [previous]), out)
+    source = tmp_path / "requirements.csv"
+    with source.open("w", newline="") as file:
+        rows = writer(file)
+        rows.writerow(
+            [
+                "id",
+                "calendarYear",
+                "title",
+                "officialUrl",
+                "wording",
+                "allocation",
+                "groupId",
+                "kind",
+                "label",
+                "units",
+                "courses",
+                "text",
+            ]
+        )
+        metadata = [
+            previous["id"],
+            "2030-31",
+            "Synthetic Minor",
+            "https://calendar.example.edu/minor",
+            "Minor requirements",
+            "exclusive",
+        ]
+        rows.writerow(metadata + ["core", "all", "Core", "", "SYN 101|EXM 130", ""])
+        rows.writerow(
+            metadata + ["electives", "units", "Electives", 6, "SYN 201|SYN 202", ""]
+        )
+        rows.writerow(metadata + ["limit", "cap", "Limit", 3, "SYN 301", ""])
+        rows.writerow(
+            metadata
+            + ["review", "manual", "Portfolio", "", "", "Submit a synthetic portfolio"]
+        )
+    old, new = import_programs(source, out)
+    assert old == previous
+    assert new["groups"][0]["courses"] == ["SYN 101", "EXM 130"]
+    assert new["groups"][1]["minUnits"] == 6
+    assert new["groups"][2]["maxUnits"] == 3
+    assert new["groups"][3]["text"] == "Submit a synthetic portfolio"
+
+
+def test_catalogue_sections_keep_term_and_meetings_together(capsys):
+    from coursewise_ualberta.schedules import sections_from_page
+
+    course = {
+        "code": "SYN 101",
+        "officialUrls": {"catalogue": "https://courses.example.edu/syn"},
+        "calendarYear": "2030-31",
+    }
+    row = """<tr><td data-card-title="Section">LECTURE A1<br>(111)<a>Download</a></td>
+    <td data-card-title="Class times"><div class="row">2030-09-01 - 2030-12-01 (TR) 11:30 - 12:20</div></td></tr>"""
+
+    def term(label, rows):
+        return f'<div><h2 id="1">{label}</h2><table><tbody>{rows}</tbody></table></div>'
+
+    html = (
+        '<meta name="ua__cat_course" content="SYN 101">'
+        + term("Fall Term 2030", row)
+        + term("Winter Term 2031", row + row.replace("LECTURE", "UNKNOWN"))
+        + term("Fall Term 2029", row)
+    )
+    (section,) = sections_from_page(course, html)
+    assert section["term"] == {"season": "Fall", "year": 2030}
+    assert section["meetings"] == [
+        {"days": ["Tue", "Thu"], "startMinutes": 690, "endMinutes": 740}
+    ]
+    assert "Skipped SYN 101 Winter 2031" in capsys.readouterr().err
