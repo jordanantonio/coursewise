@@ -4,9 +4,11 @@ import {
   moveCourse,
   moveTargets,
   type Plan,
+  type Program,
   planFile,
   planSummary,
   readPlanFile,
+  setPlanProgram,
   setTermStatus,
   summarize,
   termLabel,
@@ -14,9 +16,10 @@ import {
   termOrder,
   termOrderFix,
 } from "@coursewise/core";
-import { type ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { courseSlug } from "../lib/courses.ts";
 import { usePlan } from "../lib/plan.ts";
+import { DegreeProgress } from "./DegreeProgress.tsx";
 import styles from "./MyPlan.module.css";
 import { icons, StatusIcon, words } from "./RequirementLines.tsx";
 
@@ -32,19 +35,26 @@ const visuallyHidden = {
 
 type PlanCourse = Pick<
   Course,
-  "code" | "title" | "offered" | "rule" | "prerequisiteWording" | "calendarYear"
+  "code" | "title" | "credits" | "offered" | "rule" | "prerequisiteWording" | "calendarYear"
 >;
 
 /**
- * My plan (/plan): title tile with the summary, "Needs a look" with fixes, and "By term".
+ * My plan (/plan): title tile with the summary, "Needs a look" with fixes, "Degree progress", and "By term".
  * Renders only the title until the plan is read, since the plan lives only in this browser.
  */
-export function MyPlan({ courses }: { courses: PlanCourse[] }) {
+export function MyPlan({
+  courses,
+  programs = [],
+}: {
+  courses: PlanCourse[];
+  programs?: Program[];
+}) {
   const calendarYear = courses[0]?.calendarYear ?? "";
   const [plan, save] = usePlan(calendarYear);
   const [importError, setImportError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
-  const byCode = new Map(courses.map((c) => [c.code, c]));
+  const byCode = useMemo(() => new Map(courses.map((c) => [c.code, c])), [courses]);
+  const availableCodes = useMemo(() => new Set(courses.map((c) => c.code)), [courses]);
   // A moved row re-renders under its new term: put focus back on its control once it has
   // (before paint, so what's read on focus is the new state). A new object each edit, so the
   // same control is refocused again.
@@ -170,75 +180,104 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
       </section>
 
       {plan && empty && (
-        // shortcut: v6 has no empty-plan design yet; this follows the earlier canvas. Update when it lands.
-        <section className={`${styles.tile} ${styles.main}`} aria-labelledby="start-heading">
-          <h2 id="start-heading">Start your plan</h2>
-          <p className={styles.quiet}>
-            Add courses from Courses. Each course's prerequisites are checked against the rest of
-            your plan.
-          </p>
-          <a className={styles.primary} href="/">
-            Find a course
-          </a>
-        </section>
+        <div className={styles.stack}>
+          {/* shortcut: v6 has no empty-plan design yet; this follows the earlier canvas. Update when it lands. */}
+          <section className={`${styles.tile} ${styles.main}`} aria-labelledby="start-heading">
+            <h2 id="start-heading">Start your plan</h2>
+            <p className={styles.quiet}>
+              Add courses from Courses. Each course's prerequisites are checked against the rest of
+              your plan.
+            </p>
+            <a className={styles.primary} href="/">
+              Find a course
+            </a>
+          </section>
+          {programs.length > 0 && (
+            <DegreeProgress
+              plan={plan}
+              courses={courses}
+              programs={programs}
+              availableCodes={availableCodes}
+              onSelectProgram={(program, label) => {
+                save(setPlanProgram(plan, program));
+                announce(label);
+              }}
+            />
+          )}
+        </div>
       )}
 
       {plan && !empty && (
         <div className={styles.body}>
-          <section className={`${styles.tile} ${styles.main}`} aria-labelledby="issues-heading">
-            <h2 id="issues-heading" tabIndex={-1}>
-              Needs a look <span className={styles.count}>{issues.length}</span>
-            </h2>
-            {issues.length === 0 ? (
-              <p className={styles.clear}>Nothing needs a look right now.</p>
-            ) : (
-              <ul className={styles.issues}>
-                {issues.map(({ code, title, state, detail, fix }) => {
-                  const term = termOf(plan, code);
-                  const fixTerm = fix && termOf(fix, code);
-                  return (
-                    <li key={code} className={styles.issue}>
-                      {/* Decorative: the state word follows. */}
-                      <img src={icons[state]} alt="" width={16} height={16} />
-                      <span className={styles.issueText}>
-                        <span className={styles.issueName}>
-                          <strong>{code}</strong> <span>{title}</span>{" "}
-                          <span className={styles.quiet}>· {term && termLabel(term)}</span>
+          <div className={styles.stack}>
+            <section className={`${styles.tile} ${styles.main}`} aria-labelledby="issues-heading">
+              <h2 id="issues-heading" tabIndex={-1}>
+                Needs a look <span className={styles.count}>{issues.length}</span>
+              </h2>
+              {issues.length === 0 ? (
+                <p className={styles.clear}>Nothing needs a look right now.</p>
+              ) : (
+                <ul className={styles.issues}>
+                  {issues.map(({ code, title, state, detail, fix }) => {
+                    const term = termOf(plan, code);
+                    const fixTerm = fix && termOf(fix, code);
+                    return (
+                      <li key={code} className={styles.issue}>
+                        {/* Decorative: the state word follows. */}
+                        <img src={icons[state]} alt="" width={16} height={16} />
+                        <span className={styles.issueText}>
+                          <span className={styles.issueName}>
+                            <strong>{code}</strong> <span>{title}</span>{" "}
+                            <span className={styles.quiet}>· {term && termLabel(term)}</span>
+                          </span>
+                          <span className={styles.detail}>
+                            <strong className={styles[state]}>{words[state]}.</strong> {detail}
+                          </span>
                         </span>
-                        <span className={styles.detail}>
-                          <strong className={styles[state]}>{words[state]}.</strong> {detail}
-                        </span>
-                      </span>
-                      {fix && fixTerm ? (
-                        <button
-                          type="button"
-                          className={styles.primary}
-                          aria-label={`Move to ${termLabel(fixTerm)}: ${code}`}
-                          // The button goes away with the issue: keep focus in the list instead.
-                          onClick={() =>
-                            edit(fix, "issues-heading", `${code} moved to ${termLabel(fixTerm)}`)
-                          }
-                        >
-                          Move to {termLabel(fixTerm)}
-                        </button>
-                      ) : (
-                        state === "manual" &&
-                        byCode.has(code) && (
-                          <a
-                            className={styles.secondary}
-                            href={`/courses/${courseSlug(code)}`}
-                            aria-label={`See the rule: ${code}`}
+                        {fix && fixTerm ? (
+                          <button
+                            type="button"
+                            className={styles.primary}
+                            aria-label={`Move to ${termLabel(fixTerm)}: ${code}`}
+                            // The button goes away with the issue: keep focus in the list instead.
+                            onClick={() =>
+                              edit(fix, "issues-heading", `${code} moved to ${termLabel(fixTerm)}`)
+                            }
                           >
-                            See the rule
-                          </a>
-                        )
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                            Move to {termLabel(fixTerm)}
+                          </button>
+                        ) : (
+                          state === "manual" &&
+                          byCode.has(code) && (
+                            <a
+                              className={styles.secondary}
+                              href={`/courses/${courseSlug(code)}`}
+                              aria-label={`See the rule: ${code}`}
+                            >
+                              See the rule
+                            </a>
+                          )
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {programs.length > 0 && (
+              <DegreeProgress
+                plan={plan}
+                courses={courses}
+                programs={programs}
+                availableCodes={availableCodes}
+                onSelectProgram={(program, label) => {
+                  save(setPlanProgram(plan, program));
+                  announce(label);
+                }}
+              />
             )}
-          </section>
+          </div>
 
           <aside className={`${styles.tile} ${styles.side}`} aria-labelledby="terms-heading">
             <h2 id="terms-heading">By term</h2>

@@ -1,4 +1,4 @@
-import { emptyPlan, isPlan, type Plan } from "@coursewise/core";
+import { emptyPlan, migratePlan, type Plan } from "@coursewise/core";
 import { useEffect, useState } from "react";
 
 /** localStorage key holding the plan as JSON (a core `Plan`). The plan lives only in this browser. */
@@ -11,7 +11,8 @@ const changed = "coursewise:plan-changed";
 function loadPlan(calendarYear: string): Plan {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(planKey) ?? "null");
-    if (isPlan(stored) && stored.calendarYear === calendarYear) return stored;
+    const migrated = migratePlan(stored);
+    if (migrated && migrated.calendarYear === calendarYear) return migrated;
   } catch {
     // Unreadable JSON: start again rather than break the page.
   }

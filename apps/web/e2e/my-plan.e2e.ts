@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 // Synthetic fixtures: SYN 201 (Fall only) needs SYN 101; SYN 202 needs SYN 101 and EXM 130;
 // SYN 399's wording couldn't be parsed, so it's Check yourself.
 const plan = {
-  version: 1,
+  version: 2,
   calendarYear: "2026-27",
   terms: [
     { term: { season: "Fall", year: 2025 }, status: "taken", courses: ["EXM 130"] },
@@ -154,12 +154,19 @@ test("an exported plan imports back exactly in another browser", async ({ page, 
   await other.context().close();
 });
 
-test("a plan file from an older version is migrated on import", async ({ page }) => {
+test("plan files from older versions (v0 and v1) are migrated to v2 on import", async ({
+  page,
+}) => {
   await openPlan(page, { ...plan, terms: [] });
   const v0 = new URL("../../../packages/core/fixtures/plan-v0.json", import.meta.url);
   await importFile(page, fileURLToPath(v0));
   await expect(shown(page, "2 courses planned. 1 isn't met yet.")).toBeVisible();
-  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 1 });
+  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 2 });
+
+  const v1 = new URL("../../../packages/core/fixtures/plan-v1.json", import.meta.url);
+  await importFile(page, fileURLToPath(v1));
+  await expect(shown(page, "2 courses planned. 1 isn't met yet.")).toBeVisible();
+  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 2 });
 });
 
 test("a broken file shows an error and leaves the plan as it was", async ({ page }) => {
@@ -209,5 +216,53 @@ test("by keyboard, a course moves to another term and a term is marked done, kee
   await page.keyboard.press("Enter");
   await expect(terms.getByRole("button", { name: "Mark as done: Fall 2026" })).toBeFocused();
   await expect(status(page)).toContainText("Fall 2026 marked planned.");
+  await noAxeViolations(page);
+});
+
+test("degree progress tracks requirements by entry calendar year and survives reload", async ({
+  page,
+}) => {
+  await openPlan(page, plan);
+  const degree = page.getByRole("region", { name: "Degree progress" });
+  await expect(degree).toBeVisible();
+
+  await degree.getByLabel("Program").selectOption("example/bsc-synthesis");
+  await expect(status(page)).toContainText("Selected BSc in Synthesis (2026–27 calendar)");
+  await expect(degree).toContainText("Core synthesis courses");
+  await expect(degree).toContainText("All 3 required courses look covered by your plan.");
+  await expect(degree).toContainText("Senior SYN courses");
+  await expect(degree).toContainText("6 of 6 units look covered by your plan.");
+  await expect(degree).toContainText("18 of 24 total units in your plan.");
+  await expect(degree.getByRole("link", { name: "SYN 399" })).toHaveAttribute(
+    "href",
+    "/courses/syn-399",
+  );
+  await noAxeViolations(page);
+
+  // Switch entry year to 2025-26: total units requirement changes from 24 to 21.
+  await degree.getByLabel("Entry calendar").selectOption("2025-26");
+  await expect(status(page)).toContainText("Entry calendar changed to 2025–26");
+  await expect(degree).toContainText("18 of 21 total units in your plan.");
+  await expect(degree).toContainText("See official 2025–26 program rules");
+
+  // Reloading keeps the selected program and entry year.
+  await page.reload();
+  await expect(degree.getByLabel("Program")).toHaveValue("example/bsc-synthesis");
+  await expect(degree.getByLabel("Entry calendar")).toHaveValue("2025-26");
+  await expect(degree).toContainText("18 of 21 total units in your plan.");
+  await noAxeViolations(page);
+});
+
+test("degree progress falls back to Check yourself when an imported entry year isn't loaded", async ({
+  page,
+}) => {
+  await openPlan(page, {
+    ...plan,
+    program: { id: "example/bsc-synthesis", entryYear: "2023-24" },
+  });
+  const degree = page.getByRole("region", { name: "Degree progress" });
+  await expect(degree).toContainText("Check yourself.");
+  await expect(degree).toContainText("2023-24");
+  await expect(degree.getByLabel("Entry calendar")).toHaveValue("2023-24");
   await noAxeViolations(page);
 });
