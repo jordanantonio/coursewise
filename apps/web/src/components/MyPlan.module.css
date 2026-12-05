@@ -132,16 +132,45 @@
 .issueName {
   font-size: 17px;
 }
-.issueName strong {
-  font-weight: 600;
+.issueLink {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  min-height: 24px;
+  color: var(--cw-ink);
+  text-decoration: none;
+  border-radius: 2px;
 }
+.issueLink:hover {
+  color: var(--cw-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.issueLink > span,
 .issueName > span:first-of-type {
   font-weight: 500;
 }
+.issueName strong {
+  font-weight: 600;
+}
 .detail {
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--cw-text-2);
+}
+.detailLink {
+  display: inline-block;
+  padding-block: 2px;
+  color: var(--cw-link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  border-radius: 2px;
+}
+.detailLink:hover {
+  text-decoration-thickness: 2px;
 }
 .notMet,
 .manual {
