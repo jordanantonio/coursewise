@@ -1,7 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, test } from "vitest";
+import { dirname, join } from "node:path";
+import programs from "@coursewise/ualberta/fixtures/programs.json" with { type: "json" };
+import reviews from "@coursewise/ualberta/fixtures/reviews.json" with { type: "json" };
+import sections from "@coursewise/ualberta/fixtures/sections.json" with { type: "json" };
+import { expect, test, vi } from "vitest";
 import { fetchDataBundle } from "./fetch-data-bundle.ts";
 
 const env = {
@@ -32,19 +35,27 @@ test("without R2 settings it uses synthetic data and makes no request", async ()
 
 test("downloads the bundle from R2 with the read token and writes the courses", async () => {
   const out = outFile();
-  const requests: [string, RequestInit | undefined][] = [];
-  const fetch = async (url: string | URL | Request, init?: RequestInit) => {
-    requests.push([String(url), init]);
-    return Response.json([course]);
+  const objects = {
+    "courses.json": [course],
+    "programs.json": programs,
+    "sections.json": sections,
+    "reviews.json": ["approved", "pending", "rejected"].map((moderationStatus) => ({
+      ...reviews[0],
+      moderationStatus,
+    })),
   };
+  const fetch = vi.fn(async (url: string | URL | Request, _init?: RequestInit) =>
+    Response.json(objects[String(url).split("/").pop() as keyof typeof objects]),
+  );
   expect(await fetchDataBundle({ env, fetch, outFile: out })).toBe("real");
-  expect(requests).toEqual([
-    [
-      "https://api.cloudflare.com/client/v4/accounts/acct/r2/buckets/bucket/objects/ualberta/courses.json",
+  for (const [filename, records] of Object.entries(objects)) {
+    expect(fetch).toHaveBeenCalledWith(
+      `https://api.cloudflare.com/client/v4/accounts/acct/r2/buckets/bucket/objects/ualberta/${filename}`,
       { headers: { Authorization: "Bearer secret-token" } },
-    ],
-  ]);
-  expect(JSON.parse(readFileSync(out, "utf8"))).toEqual([course]);
+    );
+    const saved = JSON.parse(readFileSync(join(dirname(out), filename), "utf8"));
+    expect(saved).toEqual(filename === "reviews.json" ? [objects["reviews.json"][0]] : records);
+  }
 });
 
 test.each([
@@ -81,4 +92,34 @@ test("keeps only the public fields, so descriptions are never published", async 
     Response.json([{ ...course, description: "Copied calendar text", instructor: "A. Person" }]);
   await fetchDataBundle({ env, fetch, outFile: out });
   expect(JSON.parse(readFileSync(out, "utf8"))).toEqual([course]);
+});
+
+test.each([
+  ["404", () => new Response(null, { status: 404 })],
+  ["invalid second record", (records: unknown[]) => Response.json([...records, {}])],
+])("removes stale optional files after %s and keeps courses", async (_, optionalResponse) => {
+  const out = outFile();
+  const optional = {
+    "programs.json": programs,
+    "sections.json": sections,
+    "reviews.json": reviews,
+  };
+  for (const filename of Object.keys(optional))
+    writeFileSync(join(dirname(out), filename), "stale");
+  const fetch = async (url: string | URL | Request) => {
+    if (String(url).endsWith("/courses.json")) return Response.json([course]);
+    const filename = String(url).split("/").pop() as keyof typeof optional;
+    return optionalResponse(optional[filename]);
+  };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(await fetchDataBundle({ env, fetch, outFile: out })).toBe("real");
+    expect(JSON.parse(readFileSync(out, "utf8"))).toEqual([course]);
+    for (const filename of Object.keys(optional)) {
+      expect(existsSync(join(dirname(out), filename))).toBe(false);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`skipping ${filename}`));
+    }
+  } finally {
+    warn.mockRestore();
+  }
 });
