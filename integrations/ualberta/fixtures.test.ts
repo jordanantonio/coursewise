@@ -1,13 +1,16 @@
 import courseSchema from "@coursewise/core/course.schema.json" with { type: "json" };
 import programSchema from "@coursewise/core/program.schema.json" with { type: "json" };
+import sectionSchema from "@coursewise/core/section.schema.json" with { type: "json" };
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { expect, test } from "vitest";
 import courses from "./fixtures/courses.json" with { type: "json" };
 import programs from "./fixtures/programs.json" with { type: "json" };
+import sections from "./fixtures/sections.json" with { type: "json" };
 
 const ajv = new Ajv2020({ allErrors: true });
 const validate = ajv.compile(courseSchema);
 const validateProgram = ajv.compile(programSchema);
+const validateSection = ajv.compile(sectionSchema);
 
 test.each(courses.map((course) => [course.code, course]))(
   "%s matches the course schema",
@@ -51,4 +54,32 @@ test("the program schema rejects an unknown group kind or empty selector", () =>
     groups: [{ kind: "units", id: "u", label: "Any", minUnits: 3, from: {} }],
   };
   expect(validateProgram(emptySelector)).toBe(false);
+});
+
+test.each(sections.map((section) => [section.id, section]))(
+  "%s matches the section schema",
+  (_, section) => {
+    expect(validateSection(section), JSON.stringify(validateSection.errors)).toBe(true);
+  },
+);
+
+test.each(sections.map((section) => [section.id, section]))(
+  "%s section fixture is synthetic with valid meeting times",
+  (_, section) => {
+    expect(section.courseCode).toMatch(/^(SYN|EXM) /);
+    expect(new URL(section.officialUrl).hostname).toMatch(/\.example\.edu$/);
+    for (const m of section.meetings) {
+      expect(m.endMinutes).toBeGreaterThan(m.startMinutes);
+    }
+  },
+);
+
+test("the section schema rejects an unknown component or weekday", () => {
+  const badComponent = { ...sections[0], component: "WORKSHOP" };
+  expect(validateSection(badComponent)).toBe(false);
+  const badDay = {
+    ...sections[0],
+    meetings: [{ days: ["Funday"], startMinutes: 600, endMinutes: 650 }],
+  };
+  expect(validateSection(badDay)).toBe(false);
 });

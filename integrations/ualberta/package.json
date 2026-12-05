@@ -8,6 +8,7 @@
   },
   "exports": {
     "./fixtures/courses.json": "./fixtures/courses.json",
-    "./fixtures/programs.json": "./fixtures/programs.json"
+    "./fixtures/programs.json": "./fixtures/programs.json",
+    "./fixtures/sections.json": "./fixtures/sections.json"
   }
 }
