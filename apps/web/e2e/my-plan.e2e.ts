@@ -266,3 +266,33 @@ test("degree progress falls back to Check yourself when an imported entry year i
   await expect(degree.getByLabel("Entry calendar")).toHaveValue("2023-24");
   await noAxeViolations(page);
 });
+
+test("Needs a look links planned courses and missing prerequisites to their course pages", async ({
+  page,
+}) => {
+  await openPlan(page, {
+    ...plan,
+    terms: [{ term: { season: "Fall", year: 2026 }, status: "planned", courses: ["SYN 301"] }],
+  });
+  const issue = needsALook(page).getByRole("listitem").filter({ hasText: "SYN 301" });
+  await expect(issue.getByRole("link", { name: /SYN 301/ })).toHaveAttribute(
+    "href",
+    "/courses/syn-301",
+  );
+  await expect(issue.getByRole("link", { name: "SYN 201" })).toHaveAttribute(
+    "href",
+    "/courses/syn-201",
+  );
+  await expect(issue.getByRole("link", { name: "EXM 130" })).toHaveAttribute(
+    "href",
+    "/courses/exm-130",
+  );
+  await expect(issue.getByRole("link", { name: "EXM 135" })).toHaveAttribute(
+    "href",
+    "/courses/exm-135",
+  );
+  await noAxeViolations(page);
+
+  await issue.getByRole("link", { name: "SYN 201" }).click();
+  await expect(page).toHaveURL(/\/courses\/syn-201$/);
+});

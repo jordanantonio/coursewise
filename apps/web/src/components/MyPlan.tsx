@@ -8,6 +8,7 @@ import {
   planFile,
   planSummary,
   readPlanFile,
+  requirementParts,
   setPlanProgram,
   setTermStatus,
   summarize,
@@ -16,7 +17,15 @@ import {
   termOrder,
   termOrderFix,
 } from "@coursewise/core";
-import { type ChangeEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { courseSlug } from "../lib/courses.ts";
 import { usePlan } from "../lib/plan.ts";
 import { DegreeProgress } from "./DegreeProgress.tsx";
@@ -221,17 +230,40 @@ export function MyPlan({
                   {issues.map(({ code, title, state, detail, fix }) => {
                     const term = termOf(plan, code);
                     const fixTerm = fix && termOf(fix, code);
+                    const course = byCode.get(code);
+                    const detailCodes = course
+                      ? [
+                          ...new Set(
+                            requirementParts(course.rule)
+                              .flat()
+                              .flatMap((part) =>
+                                typeof part !== "string" && availableCodes.has(part.code)
+                                  ? [part.code]
+                                  : [],
+                              ),
+                          ),
+                        ]
+                      : [];
                     return (
                       <li key={code} className={styles.issue}>
                         {/* Decorative: the state word follows. */}
                         <img src={icons[state]} alt="" width={16} height={16} />
                         <span className={styles.issueText}>
                           <span className={styles.issueName}>
-                            <strong>{code}</strong> <span>{title}</span>{" "}
+                            {course ? (
+                              <a className={styles.issueLink} href={`/courses/${courseSlug(code)}`}>
+                                <strong>{code}</strong> <span>{title}</span>
+                              </a>
+                            ) : (
+                              <>
+                                <strong>{code}</strong> <span>{title}</span>
+                              </>
+                            )}{" "}
                             <span className={styles.quiet}>· {term && termLabel(term)}</span>
                           </span>
                           <span className={styles.detail}>
-                            <strong className={styles[state]}>{words[state]}.</strong> {detail}
+                            <strong className={styles[state]}>{words[state]}.</strong>{" "}
+                            <LinkedDetail text={detail} codes={detailCodes} />
                           </span>
                         </span>
                         {fix && fixTerm ? (
@@ -365,4 +397,32 @@ export function MyPlan({
       )}
     </>
   );
+}
+
+/** Links exact course codes mentioned in an issue detail string to their course pages. */
+function LinkedDetail({ text, codes }: { text: string; codes: string[] }) {
+  if (codes.length === 0) return text;
+  const escaped = [...codes]
+    .sort((a, b) => b.length - a.length)
+    .map((code) => code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(?<![A-Z0-9])(${escaped.join("|")})(?![A-Z0-9])`, "g");
+  const seen = new Map<string, number>();
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    const code = match[1] as string;
+    if (start > cursor) nodes.push(text.slice(cursor, start));
+    const count = seen.get(code) ?? 0;
+    seen.set(code, count + 1);
+    const key = count === 0 ? code : `${code}-${count}`;
+    nodes.push(
+      <a key={key} className={styles.detailLink} href={`/courses/${courseSlug(code)}`}>
+        {code}
+      </a>,
+    );
+    cursor = start + code.length;
+  }
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
 }
