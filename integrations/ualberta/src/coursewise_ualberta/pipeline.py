@@ -3,7 +3,7 @@
 uv run ualberta-fetch [--subjects ACCTG,MATH [--refresh]]
 
 Hand-written rules in integrations/ualberta/data/fixes.json ({"CODE 101": rule}, git-ignored)
-override the parser for those course codes. Pages are cached in integrations/ualberta/cache/ forever: use --refresh for fresh pages.
+override the parser for those course codes. Pages are cached in integrations/ualberta/data/cache/ forever: use --refresh for fresh pages.
 After writing, prints prerequisite course codes missing from the dataset (no extra requests).
 """
 
@@ -250,7 +250,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     courses = run(
-        PoliteFetcher(INTEGRATION / "cache", refresh=args.refresh),
+        PoliteFetcher(INTEGRATION / "data/cache", refresh=args.refresh),
         INTEGRATION / "data",
         today=date.today(),
         subjects=args.subjects.split(",") if args.subjects else None,

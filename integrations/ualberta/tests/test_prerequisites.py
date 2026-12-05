@@ -52,7 +52,7 @@ EXM = {"kind": "course", "code": "EXM 130"}
                 ],
             },
         ),
-        ("Prerequisites: SYN 101; or EXM 130.", None),
+        ("Prerequisites: SYN 101; or EXM 130.", {"kind": "oneOf", "of": [SYN, EXM]}),
         ("Prerequisites: SYN 101 and EXM 130.", {"kind": "all", "of": [SYN, EXM]}),
         (
             "One of SYN 101, 102, or EXM 130.",
@@ -317,3 +317,52 @@ def test_serial_lists_and_qualified_alternatives(wording, rule):
 )
 def test_ambiguous_lists_stay_unparsed(wording):
     assert parse_prerequisite(wording) is None
+
+
+def test_numbered_options_keep_conjunction_inside_each_choice():
+    assert parse_prerequisite(
+        "Prerequisite: either (1) SYN 101 or (2) EXM 130 and SYN 102."
+    ) == {"kind": "oneOf", "of": [SYN, {"kind": "all", "of": [EXM, SYN102]}]}
+
+
+def test_restricted_enrolment_alternative_needs_manual_check():
+    assert parse_prerequisite("Restricted to Synthesis students, or SYN 101.") == {
+        "kind": "oneOf",
+        "of": [{"kind": "manual", "text": "Restricted to Synthesis students"}, SYN],
+    }
+
+
+def test_level_conditions_without_subject_or_numeric_level():
+    assert parse_prerequisite(
+        "Any introductory-level Synthesis course, and any 400-level course."
+    ) == {
+        "kind": "all",
+        "of": [
+            {"kind": "manual", "text": "Any introductory-level Synthesis course"},
+            {"kind": "manual", "text": "Any 400-level course"},
+        ],
+    }
+
+
+def test_uppercase_school_subject_repeats_for_bare_number():
+    assert parse_prerequisite("Corequisite: MATH 20-1 or 20-2.") == {
+        "kind": "oneOf",
+        "of": [high_school("MATH 20-1"), high_school("MATH 20-2")],
+    }
+
+
+def test_semicolon_or_separates_complete_alternatives():
+    assert parse_prerequisite("EXM 130; or SYN 101, and SYN 102.") == {
+        "kind": "oneOf",
+        "of": [EXM, {"kind": "all", "of": [SYN, SYN102]}],
+    }
+
+
+def test_joint_approval_keeps_qualifier_and_required_course():
+    approval = "permission of the instructor and associate dean, Synthetic Studies"
+    manual = {"kind": "manual", "text": approval}
+    assert parse_prerequisite(approval) == manual
+    assert parse_prerequisite(f"SYN 101, {approval}") == {
+        "kind": "all",
+        "of": [SYN, manual],
+    }

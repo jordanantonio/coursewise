@@ -17,8 +17,8 @@ export function selectPrograms(
   localData: Program[] | undefined,
   syntheticOnly: boolean,
 ): Program[] {
-  if (localData && !syntheticOnly) return localData;
-  return hasSyntheticCourses(catalogue) ? (fixtures as Program[]) : [];
+  if (syntheticOnly || hasSyntheticCourses(catalogue)) return fixtures as Program[];
+  return localData ?? [];
 }
 
 export const programs = selectPrograms(courses, local, forceSynthetic);

@@ -25,8 +25,8 @@ test("real courses without local programs or sections have neither", () => {
 test("synthetic courses fall back to fixtures and respect forced demo mode", () => {
   expect(selectPrograms(synthetic, undefined, false)).toEqual(programs);
   expect(selectSections(synthetic, undefined, false)).toEqual(sections);
-  expect(selectPrograms(synthetic, [], false)).toEqual([]);
-  expect(selectSections(synthetic, [], false)).toEqual([]);
+  expect(selectPrograms(synthetic, [], false)).toEqual(programs);
+  expect(selectSections(synthetic, [], false)).toEqual(sections);
   expect(selectPrograms(synthetic, [], true)).toEqual(programs);
   expect(selectSections(synthetic, [], true)).toEqual(sections);
 });

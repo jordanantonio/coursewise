@@ -21,9 +21,12 @@ STANDING = re.compile(
     re.IGNORECASE,
 )
 LEVEL = re.compile(
-    r"(?:a|one|any|at least one) \d00[- ]?level [A-Za-z ]+ course", re.IGNORECASE
+    r"(?:a|one|any|at least one) (?:\d00|introductory)[- ]?level(?: [A-Za-z]+)* course",
+    re.IGNORECASE,
 )
-HIGH_SCHOOL_NAME = r"[A-Z][a-z]+(?: [A-Z][a-z]+)?"  # "Math", "Pure Mathematics"
+HIGH_SCHOOL_NAME = (
+    r"(?:MATH|[A-Z][a-z]+(?: [A-Z][a-z]+)?)"  # "Math", "Pure Mathematics"
+)
 HIGH_SCHOOL = re.compile(rf"{HIGH_SCHOOL_NAME} [123]\d(?:-[12])?")
 COREQUISITE = re.compile(
     r"(?:Pre- or co-?|Prerequisite or co-?|Co-?)requisites?: (.+)", re.IGNORECASE
@@ -45,6 +48,17 @@ def parse_prerequisite(wording: str) -> Rule | None:
 
 
 def _sentence(text: str) -> Rule | None:
+    if m := re.fullmatch(
+        r"(?:Prerequisites?: )?either \(1\) (.+)", text, re.IGNORECASE
+    ):
+        alternatives = re.split(r" or \((\d+)\) ", m[1])
+        if len(alternatives) > 1 and alternatives[1::2] == [
+            str(i) for i in range(2, len(alternatives) // 2 + 2)
+        ]:
+            return _group(
+                "oneOf",
+                [_requirements(_expand_shorthand(a)) for a in alternatives[::2]],
+            )
     if m := COREQUISITE.fullmatch(text):
         rest = _expand_shorthand(m.group(1))
         if rule := _requirements(rest):
@@ -63,6 +77,19 @@ def _sentence(text: str) -> Rule | None:
 
 
 def _requirements(text: str) -> Rule | None:
+    if "; or " in text:
+        return _group("oneOf", [_requirements(part) for part in text.split("; or ")])
+    # A joint approval may carry a comma in the second person's title.
+    if match := re.fullmatch(
+        rf"(?:({SUBJECT} \d{{3}}[A-Z]?), )?((?:consent|permission) of (?:the )?instructor and "
+        r"(?:the )?(?:assistant|associate) dean, [A-Za-z ]+)",
+        text,
+        re.IGNORECASE,
+    ):
+        approval = {"kind": "manual", "text": match[2]}
+        return (
+            _group("all", [_requirements(match[1]), approval]) if match[1] else approval
+        )
     return _group(
         "all", [_clause(part) for part in re.split(r", and |; (?:and )?", text)]
     )
@@ -135,7 +162,11 @@ def _atom(text: str) -> Rule | None:
         )  # "SYN 101 with consent of ..."
     if m := CONSENT.fullmatch(text):
         return {"kind": "manual", "text": f"Consent of the {m.group(1).lower()}"}
-    if STANDING.fullmatch(text) or LEVEL.fullmatch(text):
+    if (
+        STANDING.fullmatch(text)
+        or LEVEL.fullmatch(text)
+        or re.fullmatch(r"Restricted to [A-Za-z ]+ students", text, re.IGNORECASE)
+    ):
         return {"kind": "manual", "text": text[0].upper() + text[1:]}
     if HIGH_SCHOOL.fullmatch(text):
         return {"kind": "manual", "text": f"{text} (high school)"}

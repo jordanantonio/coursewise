@@ -3,11 +3,15 @@ name = "coursewise-ualberta"
 version = "0.0.0"
 description = "Fetch code for the University of Alberta integration."
 requires-python = ">=3.14"
-dependencies = ["jsonschema>=4.26.0"]
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "jsonschema>=4.26.0",
+]
 
 [project.scripts]
 ualberta-fetch = "coursewise_ualberta.pipeline:main"
 ualberta-coverage = "coursewise_ualberta.coverage:main"
+ualberta-import = "coursewise_ualberta.importers:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
