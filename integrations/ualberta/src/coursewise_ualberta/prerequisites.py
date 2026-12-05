@@ -149,6 +149,14 @@ def _clause(text: str) -> Rule | None:
     # last "or" may extend the first list.
     if (m := re.fullmatch(r"([^,]+), or ([^,]+)", text)) and " or " not in m[1]:
         return _group("oneOf", [_clause(m[1]), _clause(m[2])])
+    # "either A, B or both C and D": handle before "and one of" so a "both" group stays intact.
+    if both_split := re.fullmatch(
+        rf"{ONE_OF}(.+) or (both (?:of )?.+)", text, flags=re.IGNORECASE
+    ):
+        if " and " not in both_split[2]:
+            return None
+        left_alts = [_atom(alt) for alt in re.split(r",? or |, ", both_split[1])]
+        return _group("oneOf", [*left_alts, _clause(both_split[2])])
     # "A and one of B or C", "A, one of B or C": "one of" starts a new group, so "and" is safe.
     first, *rest = re.split(rf"(?:,? and |, )(?={ONE_OF})", text, flags=re.IGNORECASE)
     if rest:
@@ -162,12 +170,6 @@ def _clause(text: str) -> Rule | None:
             return (
                 None  # "one of A or B, or C and D": the "and" may bind the whole list.
             )
-        # "either A, B or both C and D": "both" explicitly groups the final conjunction.
-        if both_split := re.fullmatch(
-            r"(.+) or (both (?:of )?.+)", m[1], flags=re.IGNORECASE
-        ):
-            left_alts = [_atom(alt) for alt in re.split(r",? or |, ", both_split[1])]
-            return _group("oneOf", [*left_alts, _clause(both_split[2])])
         return _group(
             "oneOf", [_atom(alt) for alt in re.split(r",? or |, ", m.group(1))]
         )

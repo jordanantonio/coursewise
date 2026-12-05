@@ -176,10 +176,11 @@ def _run(fetcher, out_dir, *, today, subjects, parse, follow_missing=False):
         }
         merged_so_far.update((c["code"], c) for c in courses)
         known_subjects = (covered | selected) - incomplete
-        unloaded, _ = cross_refs.missing_references(
+        unloaded, loaded_missing = cross_refs.missing_references(
             list(merged_so_far.values()), known_subjects
         )
-        next_subjects = sorted((set(unloaded) & set(available)) - selected)
+        retryable = set(unloaded) | (set(loaded_missing) & incomplete)
+        next_subjects = sorted((retryable & set(available)) - selected)
         if not next_subjects:
             break
         selected.update(next_subjects)
