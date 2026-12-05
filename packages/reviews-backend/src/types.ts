@@ -68,7 +68,15 @@ export interface ReviewStore {
     status?: ModerationStatus;
     courseCode?: string;
   }): Promise<StoredReviewRecord[]>;
-  updateReview(record: StoredReviewRecord): Promise<void>;
+  /**
+   * Conditionally updates a stored review. When `expected` is provided, the update succeeds only
+   * if the stored record still matches `expected.status` and `expected.updatedAt`, returning
+   * `false` on concurrent modification.
+   */
+  updateReview(
+    record: StoredReviewRecord,
+    expected?: { status: ModerationStatus; updatedAt: string },
+  ): Promise<boolean>;
 }
 
 export interface RateLimitResult {

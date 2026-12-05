@@ -151,10 +151,11 @@ export function validateReviewSubmission(
     errors.push("comment must be a string or null.");
   } else {
     const trimmed = input.comment.trim();
-    if (trimmed.length > REVIEW_COMMENT_MAX_LENGTH) {
+    const charCount = Array.from(trimmed).length;
+    if (charCount > REVIEW_COMMENT_MAX_LENGTH) {
       errors.push(`comment must be at most ${REVIEW_COMMENT_MAX_LENGTH} characters.`);
     } else {
-      comment = trimmed.length === 0 ? null : trimmed;
+      comment = charCount === 0 ? null : trimmed;
     }
   }
 
@@ -206,7 +207,8 @@ export function validateCourseReview(input: unknown): ReviewValidationResult<Cou
   if (input.comment === null) {
     comment = null;
   } else if (typeof input.comment === "string") {
-    if (input.comment.length === 0 || input.comment.length > REVIEW_COMMENT_MAX_LENGTH) {
+    const charCount = Array.from(input.comment).length;
+    if (charCount === 0 || charCount > REVIEW_COMMENT_MAX_LENGTH) {
       errors.push(`comment must be between 1 and ${REVIEW_COMMENT_MAX_LENGTH} characters.`);
     } else {
       comment = input.comment;

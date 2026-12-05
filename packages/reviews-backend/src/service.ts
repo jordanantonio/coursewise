@@ -297,6 +297,18 @@ export class ReviewsService {
     );
     const expiresInMinutes = Math.max(1, Math.round(this.verificationTtlMs / 60_000));
 
+    // Persist challenge before delivery so the code is redeemable as soon as the email arrives.
+    // Plaintext email is discarded after the send call; only hashes are persisted.
+    await this.store.saveVerification({
+      tokenHash,
+      dedupeHash,
+      courseCode: offering.courseCode,
+      term: offering.term,
+      createdAt: timestamp,
+      expiresAt: timestamp + this.verificationTtlMs,
+      usedAt: null,
+    });
+
     try {
       await this.mailer.sendVerificationToken({
         to: parsedEmail.normalized,
@@ -315,17 +327,6 @@ export class ReviewsService {
         },
       };
     }
-
-    // Plaintext email is discarded here; only hashes are persisted.
-    await this.store.saveVerification({
-      tokenHash,
-      dedupeHash,
-      courseCode: offering.courseCode,
-      term: offering.term,
-      createdAt: timestamp,
-      expiresAt: timestamp + this.verificationTtlMs,
-      usedAt: null,
-    });
 
     return {
       ok: true,
@@ -634,7 +635,20 @@ export class ReviewsService {
       history: [...existing.history, auditEntry],
     };
 
-    await this.store.updateReview(updated);
+    const applied = await this.store.updateReview(updated, {
+      status: currentStatus,
+      updatedAt: existing.updatedAt,
+    });
+    if (!applied) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_TRANSITION",
+          status: 409,
+          message: `Review "${reviewId}" was modified concurrently; please reload and retry.`,
+        },
+      };
+    }
     return { ok: true, data: updated };
   }
 

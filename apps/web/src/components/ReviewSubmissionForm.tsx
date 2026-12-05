@@ -88,7 +88,7 @@ export function ReviewSubmissionForm({
   const [errors, setErrors] = useState<string[]>([]);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
-  const parsedYear = Number.parseInt(year, 10);
+  const parsedYear = year.trim() === "" ? Number.NaN : Number(year);
 
   async function handleRequestVerification() {
     setErrors([]);

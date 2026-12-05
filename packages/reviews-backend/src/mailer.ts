@@ -18,8 +18,9 @@ export interface HttpVerificationMailerOptions {
 }
 
 /**
- * Minimal fetch-based transactional email adapter (compatible with Resend/Postmark/relay webhooks)
- * that sends only the one-time verification code and never logs the recipient address.
+ * Minimal fetch-based transactional email adapter (compatible with Resend or a translating relay
+ * webhook; providers with different auth headers/payloads such as Postmark require a translating
+ * relay) that sends only the one-time verification code and never logs the recipient address.
  */
 export class HttpVerificationMailer implements VerificationMailer {
   private readonly endpointUrl: string;
@@ -28,7 +29,16 @@ export class HttpVerificationMailer implements VerificationMailer {
   private readonly fetchFn: typeof globalThis.fetch;
 
   constructor(options: HttpVerificationMailerOptions) {
-    this.endpointUrl = options.endpointUrl;
+    let parsed: URL;
+    try {
+      parsed = new URL(options.endpointUrl);
+    } catch {
+      throw new Error("Verification mailer endpointUrl must be a valid HTTPS URL.");
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error("Verification mailer endpointUrl must use https:.");
+    }
+    this.endpointUrl = parsed.toString();
     this.apiKey = options.apiKey;
     this.fromAddress = options.fromAddress;
     this.fetchFn = options.fetch ?? globalThis.fetch;
@@ -56,7 +66,7 @@ export class HttpVerificationMailer implements VerificationMailer {
           params.token,
           "",
           `This code expires in ${params.expiresInMinutes} minutes and can only be used once.`,
-          "Your email address is not stored after verification. If you did not request this code, you can safely ignore this message.",
+          "Coursewise does not store your email address after verification. Your email provider may keep delivery records under its own retention policy. If you did not request this code, you can safely ignore this message.",
           "",
           "Coursewise is an independent, open-source project and is not affiliated with your university.",
         ].join("\n"),

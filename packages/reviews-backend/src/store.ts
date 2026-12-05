@@ -62,11 +62,23 @@ export class InMemoryReviewStore implements ReviewStore {
     return results;
   }
 
-  async updateReview(record: StoredReviewRecord): Promise<void> {
-    if (!this.reviews.has(record.review.id)) {
+  async updateReview(
+    record: StoredReviewRecord,
+    expected?: { status: ModerationStatus; updatedAt: string },
+  ): Promise<boolean> {
+    const current = this.reviews.get(record.review.id);
+    if (!current) {
       throw new Error(`Cannot update missing review: ${record.review.id}`);
     }
+    if (
+      expected &&
+      (current.review.moderationStatus !== expected.status ||
+        current.updatedAt !== expected.updatedAt)
+    ) {
+      return false;
+    }
     this.reviews.set(record.review.id, structuredClone(record));
+    return true;
   }
 
   /** Test helper to inspect raw stored keys without exposing internals in production interfaces. */

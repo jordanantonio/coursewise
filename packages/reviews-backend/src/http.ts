@@ -75,9 +75,70 @@ async function readJsonBody(
     };
   }
 
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    const declaredBytes = Number(contentLength);
+    if (Number.isFinite(declaredBytes) && declaredBytes > maxBodyBytes) {
+      return {
+        ok: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          status: 413,
+          message: "Request body exceeds the maximum allowed size.",
+        },
+      };
+    }
+  }
+
   let text: string;
   try {
-    text = await request.text();
+    if (request.body) {
+      const reader = request.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBodyBytes) {
+            await reader.cancel();
+            return {
+              ok: false,
+              error: {
+                code: "VALIDATION_ERROR",
+                status: 413,
+                message: "Request body exceeds the maximum allowed size.",
+              },
+            };
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const combined = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        combined.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      text = new TextDecoder("utf-8", { fatal: false }).decode(combined);
+    } else {
+      const buffer = await request.arrayBuffer();
+      if (buffer.byteLength > maxBodyBytes) {
+        return {
+          ok: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            status: 413,
+            message: "Request body exceeds the maximum allowed size.",
+          },
+        };
+      }
+      text = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
+    }
   } catch {
     return {
       ok: false,
@@ -85,17 +146,6 @@ async function readJsonBody(
         code: "VALIDATION_ERROR",
         status: 400,
         message: "Unable to read request body.",
-      },
-    };
-  }
-
-  if (new TextEncoder().encode(text).byteLength > maxBodyBytes) {
-    return {
-      ok: false,
-      error: {
-        code: "VALIDATION_ERROR",
-        status: 413,
-        message: "Request body exceeds the maximum allowed size.",
       },
     };
   }

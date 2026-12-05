@@ -6,7 +6,7 @@ async function noAxeViolations(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
-const liveSubmissionsEnabled = process.env.PUBLIC_REVIEWS_SUBMISSIONS_ENABLED === "true";
+const liveSubmissionsEnabled = process.env.PUBLIC_REVIEWS_SUBMISSIONS_ENABLED?.trim() === "true";
 
 test.describe("student reviews with JavaScript off", () => {
   test.use({ javaScriptEnabled: false });
