@@ -1,4 +1,4 @@
-import type { Course, Plan, Program } from "@coursewise/core";
+import type { Course, Plan, PlanProgram, Program } from "@coursewise/core";
 import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 import programFixtures from "@coursewise/ualberta/fixtures/programs.json" with { type: "json" };
 import { renderToStaticMarkup } from "react-dom/server";
@@ -9,10 +9,10 @@ const courses = fixtures as Course[];
 const programs = programFixtures as Program[];
 const availableCodes = new Set(courses.map((c) => c.code));
 
-const plan = (codes: string[], program?: Plan["program"]): Plan => ({
-  version: 2,
+const plan = (codes: string[], ...programs: PlanProgram[]): Plan => ({
+  version: 3,
   calendarYear: "2026-27",
-  ...(program ? { program } : {}),
+  ...(programs.length > 0 ? { programs } : {}),
   terms:
     codes.length === 0
       ? []
@@ -27,7 +27,7 @@ describe("DegreeProgress", () => {
         courses={courses}
         programs={programs}
         availableCodes={availableCodes}
-        onSelectProgram={() => {}}
+        onChange={() => {}}
       />,
     );
 
@@ -47,7 +47,7 @@ describe("DegreeProgress", () => {
         courses={courses}
         programs={programs}
         availableCodes={availableCodes}
-        onSelectProgram={() => {}}
+        onChange={() => {}}
       />,
     );
 
@@ -68,12 +68,49 @@ describe("DegreeProgress", () => {
         courses={courses}
         programs={programs}
         availableCodes={availableCodes}
-        onSelectProgram={() => {}}
+        onChange={() => {}}
       />,
     );
 
     expect(html).toContain("Check yourself.");
     expect(html).toContain("2023-24");
     expect(html).toContain("2023–24 (not loaded)");
+  });
+
+  test("checks an additional program alongside the primary and offers no more to add", () => {
+    const html = renderToStaticMarkup(
+      <DegreeProgress
+        plan={plan(
+          ["SYN 101", "SYN 201", "EXM 130"],
+          { id: "example/bsc-synthesis", entryYear: "2026-27" },
+          { id: "example/minor-examples", entryYear: "2026-27" },
+        )}
+        courses={courses}
+        programs={programs}
+        availableCodes={availableCodes}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(html).toContain('<h3 id="program-example-minor-examples"');
+    expect(html).toContain("Minor in Examples");
+    expect(html).toContain('aria-label="Remove Minor in Examples"');
+    expect(html).toContain("Examples core");
+    expect(html).not.toContain("Add another program");
+    expect(html).not.toMatch(/eligible|approved|you can take this/i);
+  });
+
+  test("offers to add another program once a primary program is chosen", () => {
+    const html = renderToStaticMarkup(
+      <DegreeProgress
+        plan={plan(["SYN 101"], { id: "example/bsc-synthesis", entryYear: "2026-27" })}
+        courses={courses}
+        programs={programs}
+        availableCodes={availableCodes}
+        onChange={() => {}}
+      />,
+    );
+    expect(html).toContain("Add another program, like a minor");
+    expect(html).toMatch(/<option value="example\/minor-examples"[^>]*>Minor in Examples/);
   });
 });

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const fallPlan = {
-  version: 2,
+  version: 3,
   calendarYear: "2026-27",
   terms: [
     {
@@ -75,6 +75,36 @@ test("compares conflict-free schedules, supports section pinning, and shows TBA 
 
   await schedule.getByRole("button", { name: "Clear pinned sections" }).click();
   await expect(schedule).toContainText("Option 1 of 6");
+});
+
+test("pinned sections are saved in the plan, survive a reload, and clear", async ({ page }) => {
+  await openTimetable(page, fallPlan);
+  const schedule = page.getByRole("region", { name: "Schedule options" });
+  const choices = page.getByRole("complementary", { name: "Section choices" });
+  const saved = async () =>
+    JSON.parse((await page.evaluate(() => localStorage.getItem("coursewise:plan"))) ?? "null");
+
+  await choices.getByLabel("SYN 101 LEC").selectOption("syn-101-fall-2026-lec-a1");
+  await expect(schedule).toContainText("Option 1 of 2");
+  expect((await saved()).pinnedSections).toEqual({
+    "Fall 2026::SYN 101:LEC": "syn-101-fall-2026-lec-a1",
+  });
+
+  await page.reload();
+  await expect(choices.getByLabel("SYN 101 LEC")).toHaveValue("syn-101-fall-2026-lec-a1");
+  await expect(schedule).toContainText("Option 1 of 2");
+
+  await choices.getByRole("button", { name: "Reset pins" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Cleared pinned section choices for Fall 2026.",
+  );
+  await expect(schedule).toContainText("Option 1 of 6");
+  await expect(choices.getByLabel("SYN 101 LEC")).toHaveValue("");
+  expect(await saved()).not.toHaveProperty("pinnedSections");
+
+  await page.reload();
+  await expect(schedule).toContainText("Option 1 of 6");
+  await noAxeViolations(page);
 });
 
 test("switching terms surfaces unavoidable conflicts and missing section data", async ({

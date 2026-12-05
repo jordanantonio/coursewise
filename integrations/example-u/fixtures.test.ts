@@ -70,7 +70,7 @@ test("every fixture is synthetic", () => {
 
 describe("@coursewise/core works on a second university", () => {
   const plan: Plan = {
-    version: 2,
+    version: 3,
     calendarYear: "2026-27",
     terms: [
       {

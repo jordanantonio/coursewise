@@ -9,7 +9,6 @@ import {
   planSummary,
   readPlanFile,
   requirementParts,
-  setPlanProgram,
   setTermStatus,
   summarize,
   termLabel,
@@ -207,8 +206,8 @@ export function MyPlan({
               courses={courses}
               programs={programs}
               availableCodes={availableCodes}
-              onSelectProgram={(program, label) => {
-                save(setPlanProgram(plan, program));
+              onChange={(next, label) => {
+                save(next);
                 announce(label);
               }}
             />
@@ -303,8 +302,8 @@ export function MyPlan({
                 courses={courses}
                 programs={programs}
                 availableCodes={availableCodes}
-                onSelectProgram={(program, label) => {
-                  save(setPlanProgram(plan, program));
+                onChange={(next, label) => {
+                  save(next);
                   announce(label);
                 }}
               />

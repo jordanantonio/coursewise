@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 // Synthetic fixtures: SYN 201 (Fall only) needs SYN 101; SYN 202 needs SYN 101 and EXM 130;
 // SYN 399's wording couldn't be parsed, so it's Check yourself.
 const plan = {
-  version: 2,
+  version: 3,
   calendarYear: "2026-27",
   terms: [
     { term: { season: "Fall", year: 2025 }, status: "taken", courses: ["EXM 130"] },
@@ -154,19 +154,33 @@ test("an exported plan imports back exactly in another browser", async ({ page, 
   await other.context().close();
 });
 
-test("plan files from older versions (v0 and v1) are migrated to v2 on import", async ({
+test("plan files from older versions (v0, v1, and v2) are migrated to v3 on import", async ({
   page,
 }) => {
   await openPlan(page, { ...plan, terms: [] });
   const v0 = new URL("../../../packages/core/fixtures/plan-v0.json", import.meta.url);
   await importFile(page, fileURLToPath(v0));
   await expect(shown(page, "2 courses planned. 1 isn't met yet.")).toBeVisible();
-  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 2 });
+  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 3 });
 
   const v1 = new URL("../../../packages/core/fixtures/plan-v1.json", import.meta.url);
   await importFile(page, fileURLToPath(v1));
   await expect(shown(page, "2 courses planned. 1 isn't met yet.")).toBeVisible();
-  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 2 });
+  expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 3 });
+
+  const v2 = new URL("../../../packages/core/fixtures/plan-v2.json", import.meta.url);
+  await importFile(page, fileURLToPath(v2));
+  // Same courses as v1, so wait for the migrated program before reading storage.
+  const degree = page.getByRole("region", { name: "Degree progress" });
+  await expect(degree.getByLabel(/^Program/)).toHaveValue("example/bsc-synthesis");
+  await expect(degree.getByLabel("Entry calendar")).toHaveValue("2025-26");
+  await expect(shown(page, "2 courses planned. 1 isn't met yet.")).toBeVisible();
+  const migrated = JSON.parse((await saved(page)) ?? "");
+  expect(migrated).toMatchObject({
+    version: 3,
+    programs: [{ id: "example/bsc-synthesis", entryYear: "2025-26" }],
+  });
+  expect(migrated).not.toHaveProperty("program");
 });
 
 test("a broken file shows an error and leaves the plan as it was", async ({ page }) => {
@@ -226,7 +240,7 @@ test("degree progress tracks requirements by entry calendar year and survives re
   const degree = page.getByRole("region", { name: "Degree progress" });
   await expect(degree).toBeVisible();
 
-  await degree.getByLabel("Program").selectOption("example/bsc-synthesis");
+  await degree.getByLabel(/^Program/).selectOption("example/bsc-synthesis");
   await expect(status(page)).toContainText("Selected BSc in Synthesis (2026–27 calendar)");
   await expect(degree).toContainText("Core synthesis courses");
   await expect(degree).toContainText("All 3 required courses look covered by your plan.");
@@ -247,10 +261,80 @@ test("degree progress tracks requirements by entry calendar year and survives re
 
   // Reloading keeps the selected program and entry year.
   await page.reload();
-  await expect(degree.getByLabel("Program")).toHaveValue("example/bsc-synthesis");
+  await expect(degree.getByLabel(/^Program/)).toHaveValue("example/bsc-synthesis");
   await expect(degree.getByLabel("Entry calendar")).toHaveValue("2025-26");
   await expect(degree).toContainText("18 of 21 total units in your plan.");
   await noAxeViolations(page);
+});
+
+test("a minor alongside a major is checked separately, survives reload, and can be removed", async ({
+  page,
+}) => {
+  await openPlan(page, {
+    ...plan,
+    programs: [{ id: "example/bsc-synthesis", entryYear: "2026-27" }],
+  });
+  const degree = page.getByRole("region", { name: "Degree progress" });
+  await degree
+    .getByLabel("Add another program, like a minor")
+    .selectOption("example/minor-examples");
+  await degree.getByRole("button", { name: "Add program" }).click();
+  await expect(status(page)).toContainText("Added Minor in Examples (2026–27 calendar)");
+
+  const minor = degree.getByRole("region", { name: "Minor in Examples" });
+  await expect(minor).toContainText("Examples core");
+  await expect(minor.getByLabel("Entry calendar for Minor in Examples")).toHaveValue("2026-27");
+  // Every program is chosen, so there is nothing left to add.
+  await expect(degree.getByRole("button", { name: "Add program" })).toHaveCount(0);
+  await expect(degree).not.toContainText(/eligible|approved|you can take this/i);
+  await noAxeViolations(page);
+
+  await page.reload();
+  await expect(degree.getByLabel(/^Program/)).toHaveValue("example/bsc-synthesis");
+  await expect(minor).toContainText("Examples core");
+  expect(JSON.parse((await saved(page)) ?? "").programs).toEqual([
+    { id: "example/bsc-synthesis", entryYear: "2026-27" },
+    { id: "example/minor-examples", entryYear: "2026-27" },
+  ]);
+
+  await minor.getByRole("button", { name: "Remove Minor in Examples" }).click();
+  await expect(status(page)).toContainText("Removed Minor in Examples");
+  await expect(minor).toHaveCount(0);
+  await expect(degree.getByLabel(/^Program/)).toHaveValue("example/bsc-synthesis");
+});
+
+const majorAndMinor = {
+  ...plan,
+  programs: [
+    { id: "example/bsc-synthesis", entryYear: "2026-27" },
+    { id: "example/minor-examples", entryYear: "2026-27" },
+  ],
+};
+
+for (const width of [320, 375]) {
+  test(`degree progress with a major and a minor fits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await openPlan(page, majorAndMinor);
+    await expect(page.getByRole("region", { name: "Minor in Examples" })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    await noAxeViolations(page);
+  });
+}
+
+test("degree progress with two programs does not overflow at 200% text size", async ({ page }) => {
+  await page.setViewportSize({ width: 641, height: 900 });
+  await openPlan(page, majorAndMinor);
+  await expect(page.getByRole("region", { name: "Minor in Examples" })).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200%; } body { font-size: 200%; }" });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
 });
 
 test("degree progress falls back to Check yourself when an imported entry year isn't loaded", async ({
@@ -258,7 +342,7 @@ test("degree progress falls back to Check yourself when an imported entry year i
 }) => {
   await openPlan(page, {
     ...plan,
-    program: { id: "example/bsc-synthesis", entryYear: "2023-24" },
+    programs: [{ id: "example/bsc-synthesis", entryYear: "2023-24" }],
   });
   const degree = page.getByRole("region", { name: "Degree progress" });
   await expect(degree).toContainText("Check yourself.");
