@@ -39,6 +39,20 @@ interface ApiErrorPayload {
   };
 }
 
+export function isValidInstitutionalEmail(email: string, allowedDomain: string): boolean {
+  const normalizedDomain = allowedDomain.trim().toLowerCase().replace(/^@/, "");
+  if (!normalizedDomain) return false;
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const parts = normalizedEmail.split("@");
+  if (parts.length !== 2) return false;
+
+  const [localPart, domain] = parts;
+  if (!localPart || /\s/.test(localPart)) return false;
+
+  return domain === normalizedDomain;
+}
+
 function readApiError(payload: unknown, fallback: string): string {
   if (typeof payload === "object" && payload !== null) {
     const err = (payload as ApiErrorPayload).error;
@@ -95,7 +109,7 @@ export function ReviewSubmissionForm({
     setVerifyNotice(null);
 
     const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail?.endsWith(`@${allowedDomain}`)) {
+    if (!isValidInstitutionalEmail(trimmedEmail, allowedDomain)) {
       setErrors([`Please enter a valid @${allowedDomain} institutional email address.`]);
       return;
     }

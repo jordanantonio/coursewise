@@ -167,12 +167,17 @@ export function TimetableBuilder({
         )}
       </section>
 
-      {plan && activeTerm && plannedCodes.length === 0 && (
+      {plan && plannedCodes.length === 0 && (
         <section className={`${styles.tile} ${styles.empty}`} aria-labelledby="empty-heading">
-          <h2 id="empty-heading">No courses planned for {termLabel(activeTerm)}</h2>
+          <h2 id="empty-heading">
+            {activeTerm
+              ? `No courses planned for ${termLabel(activeTerm)}`
+              : "No courses planned yet"}
+          </h2>
           <p className={styles.quiet}>
-            Add courses to {termLabel(activeTerm)} in your plan, or switch to another term above to
-            compare schedules.
+            {activeTerm
+              ? `Add courses to ${termLabel(activeTerm)} in your plan, or switch to another term above to compare schedules.`
+              : "No section schedules are loaded yet. Add a course to your plan to get started."}
           </p>
           <div className={styles.emptyActions}>
             <a className={styles.primary} href="/">

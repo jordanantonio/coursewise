@@ -78,6 +78,89 @@ describe("time formatting and overlap detection", () => {
     expect(conflicts[0]?.detail).toBe(
       "SYN 101 LEC A1 and EXM 130 LEC A1 overlap on Mon, Wed (10:20 AM–10:50 AM).",
     );
+    expect(conflicts[0]?.intervals).toEqual([
+      { days: ["Mon", "Wed"], startMinutes: 620, endMinutes: 650 },
+    ]);
+  });
+
+  test("sectionsConflict lists distinct overlap intervals separately without merging across days", () => {
+    const s1 = section("a", "SYN 101", "LEC", "A1", [
+      { days: ["Mon"], startMinutes: 540, endMinutes: 600 },
+      { days: ["Fri"], startMinutes: 900, endMinutes: 960 },
+    ]);
+    const s2 = section("b", "EXM 130", "LEC", "A1", [
+      { days: ["Mon"], startMinutes: 540, endMinutes: 570 },
+      { days: ["Fri"], startMinutes: 900, endMinutes: 930 },
+    ]);
+
+    const conflict = sectionsConflict(s1, s2);
+    expect(conflict).not.toBeNull();
+    expect(conflict?.days).toEqual(["Mon", "Fri"]);
+    expect(conflict?.startMinutes).toBe(540);
+    expect(conflict?.endMinutes).toBe(930);
+    expect(conflict?.intervals).toEqual([
+      { days: ["Mon"], startMinutes: 540, endMinutes: 570 },
+      { days: ["Fri"], startMinutes: 900, endMinutes: 930 },
+    ]);
+    expect(conflict?.detail).toBe(
+      "SYN 101 LEC A1 and EXM 130 LEC A1 overlap on Mon (9:00 AM–9:30 AM), Fri (3:00 PM–3:30 PM).",
+    );
+  });
+
+  test("sectionsConflict groups only days with matching overlap intervals", () => {
+    const s1 = section("a", "SYN 101", "LEC", "A1", [
+      { days: ["Mon", "Wed"], startMinutes: 540, endMinutes: 590 },
+      { days: ["Fri"], startMinutes: 900, endMinutes: 950 },
+    ]);
+    const s2 = section("b", "EXM 130", "LEC", "A1", [
+      { days: ["Mon", "Wed"], startMinutes: 560, endMinutes: 610 },
+      { days: ["Fri"], startMinutes: 900, endMinutes: 930 },
+    ]);
+
+    const conflict = sectionsConflict(s1, s2);
+    expect(conflict?.intervals).toEqual([
+      { days: ["Mon", "Wed"], startMinutes: 560, endMinutes: 590 },
+      { days: ["Fri"], startMinutes: 900, endMinutes: 930 },
+    ]);
+    expect(conflict?.detail).toBe(
+      "SYN 101 LEC A1 and EXM 130 LEC A1 overlap on Mon, Wed (9:20 AM–9:50 AM), Fri (3:00 PM–3:30 PM).",
+    );
+  });
+
+  test("sectionsConflict handles multiple disjoint and overlapping intervals on the same day", () => {
+    const disjointA = section("a", "SYN 101", "LEC", "A1", [
+      { days: ["Mon"], startMinutes: 540, endMinutes: 600 },
+      { days: ["Mon"], startMinutes: 840, endMinutes: 900 },
+    ]);
+    const disjointB = section("b", "EXM 130", "LEC", "A1", [
+      { days: ["Mon"], startMinutes: 570, endMinutes: 630 },
+      { days: ["Mon"], startMinutes: 870, endMinutes: 930 },
+    ]);
+
+    const disjointConflict = sectionsConflict(disjointA, disjointB);
+    expect(disjointConflict?.intervals).toEqual([
+      { days: ["Mon"], startMinutes: 570, endMinutes: 600 },
+      { days: ["Mon"], startMinutes: 870, endMinutes: 900 },
+    ]);
+    expect(disjointConflict?.detail).toBe(
+      "SYN 101 LEC A1 and EXM 130 LEC A1 overlap on Mon (9:30 AM–10:00 AM), Mon (2:30 PM–3:00 PM).",
+    );
+
+    const overlappingA = section("c", "SYN 201", "LEC", "A1", [
+      { days: ["Tue"], startMinutes: 540, endMinutes: 600 },
+      { days: ["Tue"], startMinutes: 570, endMinutes: 630 },
+    ]);
+    const overlappingB = section("d", "EXM 230", "LEC", "A1", [
+      { days: ["Tue"], startMinutes: 540, endMinutes: 660 },
+    ]);
+
+    const mergedConflict = sectionsConflict(overlappingA, overlappingB);
+    expect(mergedConflict?.intervals).toEqual([
+      { days: ["Tue"], startMinutes: 540, endMinutes: 630 },
+    ]);
+    expect(mergedConflict?.detail).toBe(
+      "SYN 201 LEC A1 and EXM 230 LEC A1 overlap on Tue (9:00 AM–10:30 AM).",
+    );
   });
 });
 

@@ -296,6 +296,23 @@ describe("corequisites and exclusions", () => {
     expect(checkCourse(coreq, later)[0]?.state).toBe("notMet");
   });
 
+  test.each(["planned", "taken"] as const)(
+    "a %s same-term corequisite needs a grade check",
+    (status) => {
+      const graded = course("SYN 202", {
+        kind: "course",
+        code: "EXM 130",
+        concurrent: true,
+        minGrade: "B",
+      });
+      const same = plan({ term: fall26, status, courses: ["SYN 202", "EXM 130"] });
+      expect(checkCourse(graded, same)[0]).toMatchObject({
+        state: "manual",
+        detail: expect.stringContaining("B or better"),
+      });
+    },
+  );
+
   test("an added course can share a term with its corequisite", () => {
     const p = plan({ term: fall26, status: "planned", courses: ["EXM 130"] });
     const added = addCourse(p, { ...coreq, offered: ["Fall", "Winter"] } as Course);
@@ -636,6 +653,27 @@ describe("plan programs", () => {
 });
 
 describe("pinned sections", () => {
+  test("removal clears every pin for the course and preserves similar course codes", () => {
+    let p = plan({ term: fall26, status: "planned", courses: ["SYN 101", "SYN 1010"] });
+    p = setPinnedSection(p, fall26, "SYN 101:LEC", "a");
+    p = setPinnedSection(p, winter27, "SYN 101:LAB", "b");
+    p = setPinnedSection(p, fall26, "SYN 1010:LEC", "c");
+    expect(removeCourse(p, "SYN 101").pinnedSections).toEqual({ "Fall 2026::SYN 1010:LEC": "c" });
+  });
+
+  test("moving clears the last pin, while moving to the same term keeps it", () => {
+    const p = setPinnedSection(
+      plan({ term: fall26, status: "planned", courses: ["SYN 101"] }),
+      fall26,
+      "SYN 101:LEC",
+      "a",
+    );
+    expect(moveCourse(p, "SYN 101", fall26)).toBe(p);
+    expect(moveCourse(p, "SYN 101", winter27)).toEqual(
+      plan({ term: winter27, status: "planned", courses: ["SYN 101"] }),
+    );
+  });
+
   test("pins persist per term, keyed by term and slot, and unpin cleanly", () => {
     let p = setPinnedSection(plan(), fall26, "SYN 101:LEC", "a1");
     p = setPinnedSection(p, fall26, "SYN 101:LAB", "b1");

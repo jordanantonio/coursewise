@@ -1,7 +1,4 @@
 export {
-  type CloudflareKvNamespace,
-  CloudflareKvRateLimiter,
-  CloudflareKvReviewStore,
   type CloudflareReviewsEnv,
   createCloudflareReviewsHandler,
   parseReviewsEnabledFlag,
@@ -18,6 +15,7 @@ export {
   sha256Hex,
   timingSafeEqual,
 } from "./crypto.ts";
+export { type CloudflareD1Database, D1RateLimiter, D1ReviewStore } from "./d1.ts";
 export {
   normalizeAllowedDomains,
   type ParsedInstitutionalEmail,

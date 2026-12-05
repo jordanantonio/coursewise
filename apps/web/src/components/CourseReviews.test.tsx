@@ -25,6 +25,20 @@ describe("CourseReviews", () => {
     expect(html).not.toMatch(/eligible|approved|you can take this/i);
   });
 
+  test("keeps valid <dl> markup with only <dt> and <dd> inside each dimension row", () => {
+    const html = renderToStaticMarkup(
+      <CourseReviews courseCode="SYN 301" reviews={reviewFixtures} />,
+    );
+
+    const dlMatch = html.match(/<dl[^>]*>([\s\S]*?)<\/dl>/);
+    expect(dlMatch).not.toBeNull();
+    const dlBody = dlMatch?.[1] ?? "";
+    // Each row div must contain <dt> immediately followed by <dd> (bar track lives inside <dd>).
+    expect(dlBody).not.toContain("</dt><div");
+    expect(dlBody).toContain("</dt><dd>");
+    expect(dlBody).toContain('aria-hidden="true"');
+  });
+
   test("excludes pending and rejected comments even if passed to the component", () => {
     const mixed: CourseReview[] = [
       ...reviewFixtures.filter((r) => r.courseCode === "SYN 301"),
