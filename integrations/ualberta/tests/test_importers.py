@@ -89,6 +89,30 @@ def test_rejects_invalid_program(tmp_path):
         import_programs(write(tmp_path, [bad]), tmp_path / "data")
 
 
+def test_rejects_program_with_duplicate_group_ids_in_json(tmp_path):
+    bad = copy.deepcopy(PROGRAMS[0])
+    bad["groups"] = [
+        {
+            "kind": "all",
+            "id": "core",
+            "label": "Core A",
+            "courses": ["SYN 101"],
+        },
+        {
+            "kind": "all",
+            "id": "core",
+            "label": "Core B",
+            "courses": ["SYN 201"],
+        },
+    ]
+    out = tmp_path / "data"
+    with pytest.raises(
+        InvalidRecords, match=r"record 0: groups/1/id: duplicate group id 'core'"
+    ):
+        import_programs(write(tmp_path, [bad]), out)
+    assert not (out / "programs.json").exists()
+
+
 def test_rejects_non_array_source(tmp_path):
     with pytest.raises(InvalidRecords, match="expected a JSON array"):
         import_programs(write(tmp_path, PROGRAMS[0]), tmp_path / "data")

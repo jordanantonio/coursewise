@@ -13,6 +13,14 @@ const env = {
   R2_READ_TOKEN: "secret-token",
 };
 const outFile = () => join(mkdtempSync(join(tmpdir(), "bundle-")), "courses.json");
+function seedStaleBundle(out: string) {
+  const paths = ["courses.json", "programs.json", "sections.json", "reviews.json"].map((name) =>
+    join(dirname(out), name),
+  );
+  for (const path of paths) writeFileSync(path, "stale");
+  return paths;
+}
+
 const course = {
   code: "ABC 101",
   title: "A course",
@@ -26,11 +34,12 @@ const course = {
 
 test("without R2 settings it uses synthetic data and makes no request", async () => {
   const out = outFile();
+  const paths = seedStaleBundle(out);
   const fetch = () => {
     throw new Error("should not fetch");
   };
   expect(await fetchDataBundle({ env: {}, fetch, outFile: out })).toBe("synthetic");
-  expect(existsSync(out)).toBe(false);
+  for (const path of paths) expect(existsSync(path)).toBe(false);
 });
 
 test("downloads the bundle from R2 with the read token and writes the courses", async () => {
@@ -74,6 +83,7 @@ test.each([
   ],
 ])("falls back to synthetic data when %s, without logging the token", async (_, fetch) => {
   const out = outFile();
+  const paths = seedStaleBundle(out);
   const logged: unknown[] = [];
   const warn = console.warn;
   console.warn = (...args) => logged.push(...args);
@@ -82,7 +92,7 @@ test.each([
   } finally {
     console.warn = warn;
   }
-  expect(existsSync(out)).toBe(false);
+  for (const path of paths) expect(existsSync(path)).toBe(false);
   expect(logged.join(" ")).not.toContain("secret-token");
 });
 

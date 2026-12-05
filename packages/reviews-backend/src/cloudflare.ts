@@ -1,27 +1,9 @@
-import type { ModerationStatus } from "@coursewise/core";
-import { normalizeCourseCode } from "./crypto.ts";
+import { type CloudflareD1Database, D1RateLimiter, D1ReviewStore } from "./d1.ts";
 import { createReviewsHandler } from "./http.ts";
 import { HttpVerificationMailer } from "./mailer.ts";
 import { InMemoryRateLimiter } from "./rate-limit.ts";
 import { ReviewsService } from "./service.ts";
-import type {
-  RateLimiter,
-  RateLimitResult,
-  ReviewStore,
-  StoredReviewRecord,
-  VerificationChallenge,
-  VerificationMailer,
-} from "./types.ts";
-
-/** Minimal structural subset of Cloudflare Workers KVNamespace (avoids runtime-specific packages). */
-export interface CloudflareKvNamespace {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
-  list(options?: {
-    prefix?: string;
-    cursor?: string;
-  }): Promise<{ keys: Array<{ name: string }>; list_complete: boolean; cursor?: string }>;
-}
+import type { RateLimiter, ReviewStore, VerificationMailer } from "./types.ts";
 
 export interface CloudflareReviewsEnv {
   /**
@@ -43,165 +25,13 @@ export interface CloudflareReviewsEnv {
   REVIEWS_MAILER_API_KEY?: string;
   /** Sender address for verification emails. */
   REVIEWS_MAILER_FROM?: string;
-  /** Optional Cloudflare KV namespace binding for persistent storage. */
-  REVIEWS_KV?: CloudflareKvNamespace;
+  /** Optional Cloudflare D1 database binding for persistent storage. */
+  REVIEWS_DB?: CloudflareD1Database;
 }
 
 /** Fail-closed parser for the ADR-0007 feature flag. Only exact `"true"` enables submissions. */
 export function parseReviewsEnabledFlag(raw: string | undefined): boolean {
   return raw?.trim() === "true";
-}
-
-export class CloudflareKvReviewStore implements ReviewStore {
-  private readonly kv: CloudflareKvNamespace;
-
-  constructor(kv: CloudflareKvNamespace) {
-    this.kv = kv;
-  }
-
-  async saveVerification(challenge: VerificationChallenge): Promise<void> {
-    const ttlSeconds = Math.max(60, Math.ceil((challenge.expiresAt - challenge.createdAt) / 1000));
-    await this.kv.put(`verify:${challenge.tokenHash}`, JSON.stringify(challenge), {
-      expirationTtl: ttlSeconds,
-    });
-  }
-
-  async getVerification(tokenHash: string): Promise<VerificationChallenge | null> {
-    const raw = await this.kv.get(`verify:${tokenHash}`);
-    return raw ? (JSON.parse(raw) as VerificationChallenge) : null;
-  }
-
-  async markVerificationUsed(tokenHash: string, usedAt: number): Promise<boolean> {
-    const current = await this.getVerification(tokenHash);
-    if (!current || current.usedAt !== null) return false;
-    const updated: VerificationChallenge = { ...current, usedAt };
-    const remainingTtl = Math.max(60, Math.ceil((current.expiresAt - usedAt) / 1000));
-    await this.kv.put(`verify:${tokenHash}`, JSON.stringify(updated), {
-      expirationTtl: remainingTtl,
-    });
-    return true;
-  }
-
-  async hasDedupeHash(dedupeHash: string): Promise<boolean> {
-    return (await this.kv.get(`dedupe:${dedupeHash}`)) !== null;
-  }
-
-  async recordDedupeHash(dedupeHash: string, createdAt: string): Promise<boolean> {
-    if (await this.hasDedupeHash(dedupeHash)) return false;
-    await this.kv.put(`dedupe:${dedupeHash}`, createdAt);
-    return true;
-  }
-
-  async saveReview(record: StoredReviewRecord): Promise<void> {
-    await this.kv.put(`review:${record.review.id}`, JSON.stringify(record));
-  }
-
-  async getReview(id: string): Promise<StoredReviewRecord | null> {
-    const raw = await this.kv.get(`review:${id}`);
-    return raw ? (JSON.parse(raw) as StoredReviewRecord) : null;
-  }
-
-  async listReviews(filter?: {
-    status?: ModerationStatus;
-    courseCode?: string;
-  }): Promise<StoredReviewRecord[]> {
-    const normalizedCourse = filter?.courseCode ? normalizeCourseCode(filter.courseCode) : null;
-    const records: StoredReviewRecord[] = [];
-    let cursor: string | undefined;
-
-    do {
-      const page = await this.kv.list({
-        prefix: "review:",
-        ...(cursor ? { cursor } : {}),
-      });
-      for (const key of page.keys) {
-        const raw = await this.kv.get(key.name);
-        if (!raw) continue;
-        const record = JSON.parse(raw) as StoredReviewRecord;
-        if (filter?.status && record.review.moderationStatus !== filter.status) continue;
-        if (
-          normalizedCourse &&
-          normalizeCourseCode(record.review.courseCode) !== normalizedCourse
-        ) {
-          continue;
-        }
-        records.push(record);
-      }
-      cursor = page.list_complete ? undefined : page.cursor;
-    } while (cursor);
-
-    return records;
-  }
-
-  async updateReview(
-    record: StoredReviewRecord,
-    expected?: { status: ModerationStatus; updatedAt: string },
-  ): Promise<boolean> {
-    if (expected) {
-      const current = await this.getReview(record.review.id);
-      if (
-        !current ||
-        current.review.moderationStatus !== expected.status ||
-        current.updatedAt !== expected.updatedAt
-      ) {
-        return false;
-      }
-    }
-    await this.kv.put(`review:${record.review.id}`, JSON.stringify(record));
-    return true;
-  }
-}
-
-export class CloudflareKvRateLimiter implements RateLimiter {
-  private readonly kv: CloudflareKvNamespace;
-
-  constructor(kv: CloudflareKvNamespace) {
-    this.kv = kv;
-  }
-
-  async consume(
-    key: string,
-    limit: number,
-    windowMs: number,
-    now: number = Date.now(),
-  ): Promise<RateLimitResult> {
-    const kvKey = `ratelimit:${key}`;
-    const raw = await this.kv.get(kvKey);
-    const ttlSeconds = Math.max(60, Math.ceil(windowMs / 1000));
-
-    if (raw) {
-      const bucket = JSON.parse(raw) as { count: number; resetAt: number };
-      if (now < bucket.resetAt) {
-        if (bucket.count >= limit) {
-          return {
-            allowed: false,
-            remaining: 0,
-            resetAt: bucket.resetAt,
-            retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
-          };
-        }
-        const nextCount = bucket.count + 1;
-        await this.kv.put(kvKey, JSON.stringify({ count: nextCount, resetAt: bucket.resetAt }), {
-          expirationTtl: Math.max(60, Math.ceil((bucket.resetAt - now) / 1000)),
-        });
-        return {
-          allowed: true,
-          remaining: Math.max(0, limit - nextCount),
-          resetAt: bucket.resetAt,
-          retryAfterSeconds: 0,
-        };
-      }
-    }
-
-    const resetAt = now + windowMs;
-    await this.kv.put(kvKey, JSON.stringify({ count: 1, resetAt }), { expirationTtl: ttlSeconds });
-    return {
-      allowed: true,
-      remaining: Math.max(0, limit - 1),
-      resetAt,
-      retryAfterSeconds: 0,
-    };
-  }
 }
 
 class UnconfiguredMailer implements VerificationMailer {
@@ -229,7 +59,7 @@ export function createCloudflareReviewsHandler(
     .map((d) => d.trim())
     .filter(Boolean);
 
-  // If submissions are disabled and no KV/secret is configured yet, still serve GET /status
+  // If submissions are disabled and no D1 binding/secret is configured yet, still serve GET /status
   // and fail-closed 403 on write endpoints without crashing the Pages Function.
   const allowedOrigins = env.REVIEWS_ALLOWED_ORIGINS
     ? env.REVIEWS_ALLOWED_ORIGINS.split(",")
@@ -237,8 +67,7 @@ export function createCloudflareReviewsHandler(
         .filter(Boolean)
     : undefined;
 
-  const store =
-    overrides.store ?? (env.REVIEWS_KV ? new CloudflareKvReviewStore(env.REVIEWS_KV) : null);
+  const store = overrides.store ?? (env.REVIEWS_DB ? new D1ReviewStore(env.REVIEWS_DB) : null);
   const hmacSecret = env.REVIEWS_HMAC_SECRET?.trim();
 
   if (!store || !hmacSecret || hmacSecret.length < 16) {
@@ -285,7 +114,7 @@ export function createCloudflareReviewsHandler(
 
   const rateLimiter =
     overrides.rateLimiter ??
-    (env.REVIEWS_KV ? new CloudflareKvRateLimiter(env.REVIEWS_KV) : new InMemoryRateLimiter());
+    (env.REVIEWS_DB ? new D1RateLimiter(env.REVIEWS_DB) : new InMemoryRateLimiter());
 
   const mailerUrl = env.REVIEWS_MAILER_URL?.trim();
   const mailerFrom = env.REVIEWS_MAILER_FROM?.trim();

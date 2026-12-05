@@ -152,11 +152,8 @@ function resolveEligibleCourses(
  * Allocates courses exclusively across `units` groups so a valid plan is not misreported by
  * greedy ordering. Maximizes satisfied groups first, then capped progress units.
  */
-function allocateUnitsExclusive(
-  groups: UnitsGroup[],
-  pool: ProgramCourse[],
-): Map<string, ProgramCourse[]> {
-  const result = new Map<string, ProgramCourse[]>(groups.map((g) => [g.id, []]));
+function allocateUnitsExclusive(groups: UnitsGroup[], pool: ProgramCourse[]): ProgramCourse[][] {
+  const result: ProgramCourse[][] = groups.map(() => []);
   if (groups.length === 0 || pool.length === 0) return result;
 
   const fixed = groups.map((): ProgramCourse[] => []);
@@ -281,14 +278,12 @@ function allocateUnitsExclusive(
   search(0);
 
   for (let g = 0; g < groups.length; g++) {
-    const group = groups[g];
-    if (!group) continue;
     const assigned = [...(fixed[g] ?? [])];
     for (let i = 0; i < ambiguous.length; i++) {
       const item = ambiguous[i];
       if (bestChoice[i] === g && item) assigned.push(item.course);
     }
-    result.set(group.id, assigned);
+    result[g] = assigned;
   }
   return result;
 }
@@ -437,31 +432,35 @@ export function evaluateProgram(
   }
 
   const exclusive = program.allocation === "exclusive";
-  const allResults = new Map<string, ProgramGroupResult>();
+  const allResults = new Map<number, ProgramGroupResult>();
   let remainingPool = [...eligible];
 
-  for (const group of program.groups) {
+  for (const [index, group] of program.groups.entries()) {
     if (group.kind !== "all") continue;
     const { result, consumed } = evaluateAllGroup(group, remainingPool, exclusive);
-    allResults.set(group.id, result);
+    allResults.set(index, result);
     if (exclusive && consumed.size > 0) {
       remainingPool = remainingPool.filter((c) => !consumed.has(c.code));
     }
   }
 
-  const unitsGroups = program.groups.filter((g): g is UnitsGroup => g.kind === "units");
-  const unitsAssignments = exclusive
+  const unitsEntries = program.groups
+    .map((group, index) => ({ group, index }))
+    .filter((entry): entry is { group: UnitsGroup; index: number } => entry.group.kind === "units");
+  const unitsGroups = unitsEntries.map((entry) => entry.group);
+  const unitsAllocated = exclusive
     ? allocateUnitsExclusive(unitsGroups, remainingPool)
-    : new Map(
-        unitsGroups.map((g) => [g.id, eligible.filter((c) => matchesSelector(c.code, g.from))]),
-      );
+    : unitsGroups.map((g) => eligible.filter((c) => matchesSelector(c.code, g.from)));
+  const unitsAssignments = new Map<number, ProgramCourse[]>(
+    unitsEntries.map((entry, i) => [entry.index, unitsAllocated[i] ?? []]),
+  );
 
-  const groups: ProgramGroupResult[] = program.groups.map((group): ProgramGroupResult => {
+  const groups: ProgramGroupResult[] = program.groups.map((group, index): ProgramGroupResult => {
     switch (group.kind) {
       case "all":
-        return allResults.get(group.id) as ProgramGroupResult;
+        return allResults.get(index) as ProgramGroupResult;
       case "units":
-        return evaluateUnitsGroup(group, unitsAssignments.get(group.id) ?? []);
+        return evaluateUnitsGroup(group, unitsAssignments.get(index) ?? []);
       case "cap":
         return evaluateCapGroup(group, eligible);
       case "manual":

@@ -194,10 +194,12 @@ export function CourseReviews({
                 return (
                   <div className={styles.dimRow} key={dim}>
                     <dt>{dimensionLabels[dim]}</dt>
-                    <div className={styles.barTrack} aria-hidden="true">
-                      <div className={styles.barFill} style={{ width: widthPercent }} />
-                    </div>
-                    <dd>{formatRating(avg)} / 5</dd>
+                    <dd>
+                      <div className={styles.barTrack} aria-hidden="true">
+                        <div className={styles.barFill} style={{ width: widthPercent }} />
+                      </div>
+                      <span>{formatRating(avg)} / 5</span>
+                    </dd>
                   </div>
                 );
               })}

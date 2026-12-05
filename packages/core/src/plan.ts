@@ -142,17 +142,16 @@ function evaluateCourse(
   }
   const when = termLabel(entry.term);
   const order = termOrder(entry.term);
-  if (rule.concurrent && order === before) {
-    return { state: "met", detail: `${rule.code} is in your plan for the same term, ${when}.` };
-  }
-  if (order >= before) {
+  const sameTerm = order === before;
+  if (order > before || (sameTerm && !rule.concurrent)) {
     const where = order === before ? `also in ${when}` : `in ${when}, after this course`;
     return { state: "notMet", detail: `${rule.code} is ${where}. It has to come first.` };
   }
   const taken = entry.status === "taken";
+  const placement = sameTerm ? `the same term, ${when}` : when;
   const found = taken
     ? `You took ${rule.code} in ${when}`
-    : `${rule.code} is in your plan for ${when}`;
+    : `${rule.code} is in your plan for ${placement}`;
   if (!rule.minGrade) return { state: "met", detail: `${found}.` };
   const check = taken
     ? `Check you got a ${rule.minGrade} or better.`
@@ -356,7 +355,10 @@ export function removeCourse(plan: Plan, code: string): Plan {
   const terms = plan.terms
     .map((t) => ({ ...t, courses: t.courses.filter((c) => c !== code) }))
     .filter((t) => t.courses.length > 0);
-  return { ...plan, terms };
+  const remainingPins = Object.entries(plan.pinnedSections ?? {}).filter(
+    ([key]) => !key.startsWith(`${code}:`, key.indexOf("::") + 2),
+  );
+  return withPins({ ...plan, terms }, Object.fromEntries(remainingPins));
 }
 
 const calendarYearPattern = /^\d{4}-\d{2}$/;
