@@ -240,3 +240,80 @@ def high_school(name):
 )
 def test_more_catalogue_wording_shapes(wording, rule):
     assert parse_prerequisite(wording) == rule
+
+
+EXM150 = {"kind": "course", "code": "EXM 150"}
+
+
+# Serial-comma lists, "with consent" alternatives and "both", in fresh synthetic wording.
+@pytest.mark.parametrize(
+    ("wording", "rule"),
+    [
+        (
+            "Prerequisites: SYN 101, 102, EXM 130, or 140.",
+            {"kind": "oneOf", "of": [SYN, SYN102, EXM, EXM140]},
+        ),
+        (
+            "Prerequisite: Synthetics 30, 30-1, or 30-2.",
+            {
+                "kind": "oneOf",
+                "of": [
+                    high_school("Synthetics 30"),
+                    high_school("Synthetics 30-1"),
+                    high_school("Synthetics 30-2"),
+                ],
+            },
+        ),
+        (
+            "SYN 101 and one of EXM 130, 140, or 150.",
+            {
+                "kind": "all",
+                "of": [SYN, {"kind": "oneOf", "of": [EXM, EXM140, EXM150]}],
+            },
+        ),
+        (
+            "Prerequisite: One of EXM 130 or EXM 140, or SYN 101 with consent of the Department.",
+            {
+                "kind": "oneOf",
+                "of": [EXM, EXM140, {"kind": "all", "of": [SYN, CONSENT_DEPT]}],
+            },
+        ),
+        (
+            "Prerequisite SYN 101, or both SYN 102 and EXM 130.",
+            {"kind": "oneOf", "of": [SYN, {"kind": "all", "of": [SYN102, EXM]}]},
+        ),
+        (
+            "Corequisites: SYN 101; EXM 130, 140, or 150.",
+            {
+                "kind": "all",
+                "of": [
+                    SYN | {"concurrent": True},
+                    {
+                        "kind": "oneOf",
+                        "of": [r | {"concurrent": True} for r in (EXM, EXM140, EXM150)],
+                    },
+                ],
+            },
+        ),
+    ],
+)
+def test_serial_lists_and_qualified_alternatives(wording, rule):
+    assert parse_prerequisite(wording) == rule
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        # Without the serial comma, commas may still mean "and".
+        "SYN 101, SYN 102 or EXM 130.",
+        # An "and" inside a serial list leaves the grouping unstated.
+        "SYN 101, SYN 102, or EXM 130 and EXM 140.",
+        # The trailing alternative may replace the "and" or only the list.
+        "One of SYN 101 or SYN 102 and one of EXM 130 or EXM 140, or consent of the Department.",
+        "One of SYN 101 or SYN 102, or EXM 130 and EXM 140.",
+        # Unknown wording around a course stays unparsed.
+        "SYN 101 with a passing interview.",
+    ],
+)
+def test_ambiguous_lists_stay_unparsed(wording):
+    assert parse_prerequisite(wording) is None

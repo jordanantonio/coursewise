@@ -56,7 +56,7 @@ def _sentence(text: str) -> Rule | None:
             "kind": "manual",
             "text": "Prerequisites vary by section: see the course outline",
         }
-    text = _expand_shorthand(re.sub(r"^Prerequisites? ?: ", "", text))
+    text = _expand_shorthand(re.sub(r"^Prerequisites? ?:? ", "", text))
     if m := EXCLUSION.fullmatch(text):
         return {"kind": "exclusion", "codes": [m.group(1), m.group(4)]}
     return _requirements(text)
@@ -102,19 +102,26 @@ def _clause(text: str) -> Rule | None:
     # "A and one of B or C", "A, one of B or C": "one of" starts a new group, so "and" is safe.
     first, *rest = re.split(rf"(?:,? and |, )(?={ONE_OF})", text, flags=re.IGNORECASE)
     if rest:
+        if any(re.search(r"(?<!,) or .*, or ", p) for p in [first, *rest]):
+            return None  # "A and one of B or C, or D": D may replace the whole list.
         if " or " in first and not re.match(ONE_OF, first, flags=re.IGNORECASE):
             return None  # "A or B and one of C or D": don't guess.
         return _group("all", [_clause(p) for p in [first, *rest]])
     if m := re.fullmatch(rf"{ONE_OF}(.+)", text, flags=re.IGNORECASE):
-        if re.search(r"(?<!,) or .*, or ", m[1]):
-            return None  # "one of A or B, or C": C may sit outside the "one of".
+        if re.search(r"(?<!,) or .*, or ", m[1]) and " and " in m[1]:
+            return (
+                None  # "one of A or B, or C and D": the "and" may bind the whole list.
+            )
         return _group(
             "oneOf", [_atom(alt) for alt in re.split(r",? or |, ", m.group(1))]
         )
     if " or " in text:
-        if " and " in text or re.search(r",(?! or )", text):
+        # "A, B, or C": the serial comma marks a plain list of alternatives.
+        serial = re.fullmatch(r"(?:[^,]+, )+or [^,]+", text) and text.count(" or ") == 1
+        if " and " in text or (re.search(r",(?! or )", text) and not serial):
             return None  # "A and B or C" / "A, B or C" state no grouping: don't guess.
         return _group("oneOf", [_atom(alt) for alt in re.split(r",? or |, ", text)])
+    text = re.sub(r"^both (?:of )?", "", text, flags=re.IGNORECASE)
     return _group("all", [_atom(part) for part in re.split(r",? and |, ", text)])
 
 
@@ -122,6 +129,10 @@ def _atom(text: str) -> Rule | None:
     if m := COURSE.fullmatch(text):
         code, grade = m.groups()
         return {"kind": "course", "code": code} | ({"minGrade": grade} if grade else {})
+    if m := re.fullmatch(rf"(.+) with ({CONSENT.pattern})", text, re.IGNORECASE):
+        return _group(
+            "all", [_atom(m[1]), _atom(m[2])]
+        )  # "SYN 101 with consent of ..."
     if m := CONSENT.fullmatch(text):
         return {"kind": "manual", "text": f"Consent of the {m.group(1).lower()}"}
     if STANDING.fullmatch(text) or LEVEL.fullmatch(text):
