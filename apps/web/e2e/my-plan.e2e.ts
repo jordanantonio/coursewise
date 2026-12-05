@@ -78,6 +78,15 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   await expect(shown(page, "4 courses planned. 1 needs a manual check.")).toBeVisible();
 });
 
+test("a saved course missing from the catalogue needs manual review", async ({ page }) => {
+  await openPlan(page, { ...plan, terms: [{ ...plan.terms[1], courses: ["SYN 999"] }] });
+  await expect(needsALook(page)).toContainText("SYN 999");
+  await expect(needsALook(page)).toContainText("Check yourself.");
+  await expect(byTerm(page)).toContainText("Missing from catalogue");
+  await expect(page.locator('a[href="/courses/syn-999"]')).toHaveCount(0);
+  await expect(shown(page, "1 course planned. 1 needs a manual check.")).toBeVisible();
+});
+
 test("a Check yourself course links to its rule", async ({ page }) => {
   await openPlan(page, plan);
   const issue = needsALook(page).getByRole("listitem").filter({ hasText: "SYN 399" });

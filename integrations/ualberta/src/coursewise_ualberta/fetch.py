@@ -33,8 +33,12 @@ class PoliteFetcher:
         http_get: Callable[[str, str], str] = urllib_get,
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        refresh: bool = False,
     ):
         self.cache_dir = cache_dir
+        # Refetch cached pages once per run; a failed refetch keeps the cached page.
+        self.refresh = refresh
+        self._refreshed: set[str] = set()
         self._http_get, self._monotonic, self._sleep = http_get, monotonic, sleep
         self._last_request: float | None = None
         self._robots: dict[str, RobotFileParser] = {}
@@ -42,13 +46,26 @@ class PoliteFetcher:
     def get(self, url: str) -> str:
         """Page text from the cache, or from the site if robots.txt allows it."""
         cached = self.cache_dir / f"{hashlib.sha256(url.encode()).hexdigest()}.html"
-        if cached.exists():
+        if cached.exists() and (not self.refresh or url in self._refreshed):
             return cached.read_text()
+        text = self._fetch(url)
+        if not text.strip():
+            raise ValueError(f"Empty response for {url}")
+        self._store(cached, text)
+        if self.refresh:
+            self._refreshed.add(url)
+        return text
+
+    def _fetch(self, url: str) -> str:
         if not self._robots_for(url).can_fetch(USER_AGENT, url):
             raise Disallowed(url)
-        text = self._request(url)
+        return self._request(url)
+
+    def _store(self, cached: Path, text: str) -> str:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        cached.write_text(text)
+        partial = cached.with_suffix(".part")
+        partial.write_text(text)
+        partial.replace(cached)  # a failed write never clobbers the good page
         return text
 
     def _robots_for(self, url: str) -> RobotFileParser:

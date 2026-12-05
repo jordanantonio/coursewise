@@ -8,12 +8,13 @@ import re
 
 type Rule = dict
 
-SUBJECT = r"[A-Z]{2,6}(?: [A-Z]{1,5})?"  # two-part subjects too, e.g. "SY NX"
+SUBJECT = r"[A-Z]{1,6}(?: [A-Z]{1,5})?"  # two-part subjects too, e.g. "SY NX", "E E"
 COURSE = re.compile(
     rf"({SUBJECT} \d{{3}}[A-Z]?)(?: with a minimum grade of ([A-F][+-]?))?"
 )
 CONSENT = re.compile(
-    r"(?:the )?consent of (?:the )?(department|instructor)", re.IGNORECASE
+    r"(?:the )?(?:consent|permission) of (?:the )?(department|instructor|course coordinator)",
+    re.IGNORECASE,
 )
 STANDING = re.compile(
     r"(?:first|second|third|fourth|[1-4](?:st|nd|rd|th))[- ]year standing",
@@ -22,11 +23,19 @@ STANDING = re.compile(
 LEVEL = re.compile(
     r"(?:a|one|any|at least one) \d00[- ]?level [A-Za-z ]+ course", re.IGNORECASE
 )
-HIGH_SCHOOL = re.compile(r"[A-Z][a-z]+ [123]0(?:-[12])?")
-COREQUISITE = re.compile(r"(?:Pre- or co-?|Co-?)requisites?: (.+)", re.IGNORECASE)
+HIGH_SCHOOL_NAME = r"[A-Z][a-z]+(?: [A-Z][a-z]+)?"  # "Math", "Pure Mathematics"
+HIGH_SCHOOL = re.compile(rf"{HIGH_SCHOOL_NAME} [123]\d(?:-[12])?")
+COREQUISITE = re.compile(
+    r"(?:Pre- or co-?|Prerequisite or co-?|Co-?)requisites?: (.+)", re.IGNORECASE
+)
 EXCLUSION = re.compile(
     rf"Credit cannot be obtained for both ({COURSE.pattern}) and ({COURSE.pattern})"
 )
+BY_SECTION = re.compile(
+    r"Prerequisites for each section may differ and are defined by the instructor in the course outline",
+    re.IGNORECASE,
+)
+ONE_OF = r"(?:(?:at least )?one of|either) "
 
 
 def parse_prerequisite(wording: str) -> Rule | None:
@@ -42,14 +51,21 @@ def _sentence(text: str) -> Rule | None:
             return _concurrent(rule)
         # Coreq wording we can't parse stays a line to check by hand, not a whole unparsed course.
         return {"kind": "manual", "text": f"Take earlier or at the same time: {rest}"}
-    text = _expand_shorthand(re.sub(r"^Prerequisites?: ", "", text))
+    if BY_SECTION.fullmatch(text):
+        return {
+            "kind": "manual",
+            "text": "Prerequisites vary by section: see the course outline",
+        }
+    text = _expand_shorthand(re.sub(r"^Prerequisites? ?: ", "", text))
     if m := EXCLUSION.fullmatch(text):
         return {"kind": "exclusion", "codes": [m.group(1), m.group(4)]}
     return _requirements(text)
 
 
 def _requirements(text: str) -> Rule | None:
-    return _group("all", [_clause(part) for part in re.split(r", and |; ", text)])
+    return _group(
+        "all", [_clause(part) for part in re.split(r", and |; (?:and )?", text)]
+    )
 
 
 def _concurrent(rule: Rule) -> Rule:
@@ -70,12 +86,28 @@ def _expand_shorthand(text: str) -> str:
         subject = m.group(1) or subject
         return f"{subject} {m.group(2)}" if subject else m.group(2)
 
-    return re.sub(rf"\b(?:({SUBJECT}) )?(\d{{3}}[A-Z]?)\b(?!-| level)", expand, text)
+    text = re.sub(rf"\b(?:({SUBJECT}) )?(\d{{3}}[A-Z]?)\b(?!-| level)", expand, text)
+    subject = None  # 'Mathematics 30-1 or 30-2' -> '... or Mathematics 30-2'
+    return re.sub(
+        rf"(?:\b({HIGH_SCHOOL_NAME}) )?\b([123]\d(?:-[12])?)\b(?![\d-])", expand, text
+    )
 
 
 def _clause(text: str) -> Rule | None:
     """One requirement: a course, a list of courses, a choice, or something to check manually."""
-    if m := re.fullmatch(r"one of (.+)", text, flags=re.IGNORECASE):
+    # "A and B, or C" / "A, or B and C": the comma groups. Not "A or B, or C and D", where the
+    # last "or" may extend the first list.
+    if (m := re.fullmatch(r"([^,]+), or ([^,]+)", text)) and " or " not in m[1]:
+        return _group("oneOf", [_clause(m[1]), _clause(m[2])])
+    # "A and one of B or C", "A, one of B or C": "one of" starts a new group, so "and" is safe.
+    first, *rest = re.split(rf"(?:,? and |, )(?={ONE_OF})", text, flags=re.IGNORECASE)
+    if rest:
+        if " or " in first and not re.match(ONE_OF, first, flags=re.IGNORECASE):
+            return None  # "A or B and one of C or D": don't guess.
+        return _group("all", [_clause(p) for p in [first, *rest]])
+    if m := re.fullmatch(rf"{ONE_OF}(.+)", text, flags=re.IGNORECASE):
+        if re.search(r"(?<!,) or .*, or ", m[1]):
+            return None  # "one of A or B, or C": C may sit outside the "one of".
         return _group(
             "oneOf", [_atom(alt) for alt in re.split(r",? or |, ", m.group(1))]
         )

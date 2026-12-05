@@ -11,8 +11,10 @@ from urllib.parse import urlencode, urljoin
 SEASONS = ("Fall", "Winter", "Spring", "Summer")
 # Acalog catalogue id per calendar year, for the per-course calendar search link.
 CALENDAR_CATOID = {"2026-27": 69}
+# No colon required: topics courses say "Prerequisites for each section may differ ...", which
+# must stay wording to check by hand, not read as "no prerequisites".
 REQUISITE = re.compile(
-    r"^(pre-?\s?requisites?|pre- or co-?requisites?|co-?requisites?)\s*:", re.IGNORECASE
+    r"^(pre-?\s?requisites?|pre- or co-?requisites?|co-?requisites?)\b", re.IGNORECASE
 )
 # Listed abbreviations suppress a break even at the end of a sentence.
 SENTENCE_BREAK = re.compile(
@@ -86,7 +88,9 @@ def course_page(html: str, url: str, calendar_year: str) -> dict | None:
     """A schema Course with `rule` None (parsing is a later step); None for non-undergrad courses."""
     page = _Page(html)
     meta = page.meta
-    if meta.get("ua__cat_career") != "UGRD":
+    if not meta.get("ua__cat_career"):
+        raise ValueError("Missing course career")
+    if meta["ua__cat_career"] != "UGRD":
         return None
     code = meta["ua__cat_course"]
     wordings = (prerequisite_wording(p) for p in page.paragraphs)

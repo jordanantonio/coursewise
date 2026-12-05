@@ -2,6 +2,7 @@ export type * from "./course.generated.ts";
 export {
   addCourse,
   checkCourse,
+  courseEntry,
   emptyPlan,
   isPlan,
   moveCourse,
@@ -21,5 +22,10 @@ export {
   termOrder,
   termOrderFix,
 } from "./plan.ts";
-export { type RequirementLine, requirementLines } from "./requirements.ts";
+export {
+  type RequirementLine,
+  type RequirementPart,
+  requirementLines,
+  requirementParts,
+} from "./requirements.ts";
 export { searchCourses } from "./search.ts";

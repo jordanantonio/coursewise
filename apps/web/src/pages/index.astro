@@ -14,7 +14,7 @@ const sorted = courses.toSorted((a, b) => a.code.localeCompare(b.code));
     <form id="course-search" role="search" action="/">
       <span class="icon" aria-hidden="true" set:html={search} />
       <label for="q" class="visually-hidden">Search courses</label>
-      <input id="q" name="q" type="search" placeholder="Course code or title, like SYN 301" />
+      <input id="q" name="q" type="search" placeholder="Course code or title" />
       <button type="submit">Search</button>
     </form>
   </div>

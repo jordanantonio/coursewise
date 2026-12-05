@@ -88,6 +88,11 @@ test("the course page checks against the plan and toggles the course", async ({ 
   // SYN 201 is offered only in Fall, so it goes after SYN 101.
   await expect(page.getByText("In your plan for Fall 2027")).toBeVisible();
   await expect(prereqs).toContainText("Met. SYN 101 is in your plan for Fall 2026.");
+
+  await page.goto("/plan");
+  await page.getByRole("button", { name: "Mark as done: Fall 2026" }).click();
+  await page.goto("/courses/syn-101");
+  await expect(page.getByText("Taken in Fall 2026")).toBeVisible();
 });
 
 test("the planner loads this calendar year's data file", async ({ request }) => {

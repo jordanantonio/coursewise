@@ -145,5 +145,12 @@ def test_prerequisite_wording_handles_pre_or_corequisites():
     assert prerequisite_wording(description) == "Pre- or corequisites: SYN 101 and 102."
 
 
+def test_prerequisite_wording_keeps_requisite_sentences_without_a_colon():
+    description = "A rotating topic. Prerequisites vary by offering and are set out in each syllabus."
+    assert prerequisite_wording(description) == (
+        "Prerequisites vary by offering and are set out in each syllabus."
+    )
+
+
 def test_prerequisite_wording_is_null_when_none_is_listed():
     assert prerequisite_wording("A course with no requirements at all.") is None

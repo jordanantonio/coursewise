@@ -29,7 +29,7 @@ const and = new Intl.ListFormat("en", { type: "conjunction" });
 /** "3 credits · Offered Fall and Winter · 2026–27 calendar" */
 export function courseFacts(course: Course) {
   return [
-    `${course.credits} credits`,
+    `${course.credits} ${course.credits === 1 ? "credit" : "credits"}`,
     course.offered.length > 0 && `Offered ${and.format(course.offered)}`,
     `${calendarLabel(course.calendarYear)} calendar`,
   ]

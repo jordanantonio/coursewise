@@ -1,7 +1,7 @@
 ---
 // Course page per the v6 handoff. Static HTML: fully readable with JavaScript off.
 // Two small islands add the plan: the Add toggle and the checked requirement lines.
-import type { Course } from "@coursewise/core";
+import { type Course, requirementParts } from "@coursewise/core";
 import { CheckedPrerequisites, PlanStatus } from "../../components/CoursePlan.tsx";
 import chevronLeft from "../../icons/chevron-left.svg?raw";
 import external from "../../icons/external.svg?raw";
@@ -9,13 +9,25 @@ import Page from "../../layouts/Page.astro";
 import { calendarLabel, courseFacts, courseSlug, courses } from "../../lib/courses.ts";
 
 export function getStaticPaths() {
+  const codes = new Set(courses.map((c) => c.code));
   return courses.map((course) => ({
     params: { code: courseSlug(course.code) },
-    props: { course },
+    props: {
+      course,
+      availableCodes: [
+        ...new Set(
+          requirementParts(course.rule)
+            .flat()
+            .flatMap((part) =>
+              typeof part !== "string" && codes.has(part.code) ? [part.code] : [],
+            ),
+        ),
+      ],
+    },
   }));
 }
 
-const { course } = Astro.props as { course: Course };
+const { course, availableCodes } = Astro.props as { course: Course; availableCodes: string[] };
 const calendar = `${calendarLabel(course.calendarYear)} calendar`;
 const moreLinks = [
   {
@@ -39,7 +51,7 @@ const moreLinks = [
 
   <div class="body">
     <section class="tile main" aria-labelledby="prereq-heading">
-      <CheckedPrerequisites client:load course={course} headingId="prereq-heading" />
+      <CheckedPrerequisites client:load course={course} availableCodes={availableCodes} headingId="prereq-heading" />
       {
         course.prerequisiteWording !== null && (
           <div class="wording">

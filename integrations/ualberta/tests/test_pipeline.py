@@ -123,3 +123,115 @@ def test_fix_list_entries_must_match_the_rule_schema(tmp_path):
     (tmp_path / "fixes.json").write_text(json.dumps({"SYN 201": {"kind": "maybe"}}))
     with pytest.raises(ValueError, match="SYN 201"):
         run(FakeFetcher(SITE), tmp_path, today=date(2026, 9, 1))
+
+
+def test_reports_all_discovered_course_page_outcomes(tmp_path, capsys):
+    subject = f"{SOURCE}/course/syn"
+    site = dict(SITE)
+    for number in (102, 103, 104):
+        site[subject] += f'<a href="{subject}/{number}">x</a>'
+    site[f"{subject}/102"] = ""
+    site[f"{subject}/103"] = '<meta name="ua__cat_career" content="UGRD">'
+    site[f"{subject}/104"] = course("SYN 104", "")
+    del site[f"{subject}/101"]
+
+    courses = run(FakeFetcher(site), tmp_path, today=date(2026, 9, 1), subjects=["SYN"])
+
+    assert [c["code"] for c in courses] == ["SYN 201"]
+    assert (
+        "Discovered 6 course pages: 1 written, 1 without undergraduate designation, "
+        "1 blocked by robots.txt, 3 invalid."
+    ) in capsys.readouterr().err
+
+
+def test_subject_run_merges_legacy_data_and_replaces_selected_subject(tmp_path):
+    day = date(2026, 9, 1)
+    run(FakeFetcher(SITE), tmp_path, today=day)
+    original, manifest = read(tmp_path)
+    del manifest["subjects"], manifest["incompleteSubjects"]
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    site = dict(SITE)
+    site[f"{SOURCE}/course/syn"] = '<a href="/catalogue/course/syn/201">x</a>'
+    site[f"{SOURCE}/course/syn/201"] = course("SYN 201", "Changed title")
+    for _ in range(2):
+        run(FakeFetcher(site), tmp_path, today=day, subjects=["syn"])
+        courses, manifest = read(tmp_path)
+        assert courses[0] == original[0]
+        assert [c["code"] for c in courses] == ["EXM 130", "SYN 201"]
+        assert courses[1]["title"] == "Changed title"
+        assert manifest["subjects"] == ["EXM", "SYN"]
+        assert manifest["courseCount"] == 2
+
+
+def test_partial_subject_run_preserves_previous_pages_until_success(tmp_path):
+    day = date(2026, 9, 1)
+    run(FakeFetcher(SITE), tmp_path, today=day, subjects=["SYN"])
+    site = dict(SITE)
+    del site[f"{SOURCE}/course/syn/101"]
+    run(FakeFetcher(site), tmp_path, today=day, subjects=["SYN", "EXM"])
+    courses, manifest = read(tmp_path)
+    assert [c["code"] for c in courses] == ["EXM 130", "SYN 101", "SYN 201"]
+    assert manifest["incompleteSubjects"] == ["SYN"]
+    run(FakeFetcher(SITE), tmp_path, today=day, subjects=["SYN"])
+    assert read(tmp_path)[1]["incompleteSubjects"] == []
+
+
+def test_full_run_replaces_prior_subjects(tmp_path):
+    day = date(2026, 9, 1)
+    run(FakeFetcher(SITE), tmp_path, today=day)
+    site = dict(SITE)
+    site[f"{SOURCE}/course"] = '<a href="/catalogue/course/exm">EXM</a>'
+    run(FakeFetcher(site), tmp_path, today=day)
+    courses, manifest = read(tmp_path)
+    assert [c["code"] for c in courses] == ["EXM 130"]
+    assert manifest["subjects"] == ["EXM"]
+
+
+def test_unknown_subject_and_incompatible_snapshot_leave_files_intact(tmp_path):
+    day = date(2026, 9, 1)
+    run(FakeFetcher(SITE), tmp_path, today=day)
+    original = read(tmp_path)
+    with pytest.raises(ValueError, match="Unknown"):
+        run(FakeFetcher(SITE), tmp_path, today=day, subjects=["UNKNOWN"])
+    assert read(tmp_path) == original
+    original[1]["calendarYear"] = "2025-26"
+    (tmp_path / "manifest.json").write_text(json.dumps(original[1]))
+    with pytest.raises(ValueError, match="incompatible"):
+        run(FakeFetcher(SITE), tmp_path, today=day, subjects=["EXM"])
+    assert read(tmp_path) == original
+
+
+def test_incomplete_full_run_keeps_existing_snapshot(tmp_path):
+    day = date(2026, 9, 1)
+    run(FakeFetcher(SITE), tmp_path, today=day)
+    original = read(tmp_path)
+    site = dict(SITE)
+    del site[f"{SOURCE}/course/syn"]
+    with pytest.raises(ValueError, match="Full crawl incomplete"):
+        run(FakeFetcher(site), tmp_path, today=day)
+    assert read(tmp_path) == original
+    assert not (tmp_path / ".import.lock").exists()
+
+
+def test_concurrent_import_refuses_to_write(tmp_path):
+    fetcher = FakeFetcher(SITE)
+    lock = tmp_path / ".import.lock"
+    lock.touch()
+    with pytest.raises(RuntimeError, match="already locked"):
+        run(fetcher, tmp_path, today=date(2026, 9, 1), subjects=["EXM"])
+    assert fetcher.fetched == []
+    assert list(tmp_path.iterdir()) == [lock]
+
+
+def test_next_import_finishes_interrupted_manifest_publication(tmp_path):
+    day = date(2026, 9, 1)
+    run(FakeFetcher(SITE), tmp_path, today=day, subjects=["SYN"])
+    pending = tmp_path / ".pending-snapshot"
+    pending.mkdir()
+    (tmp_path / "manifest.json").rename(pending / "manifest.json")
+    (tmp_path / "manifest.json").write_text("{}")
+    run(FakeFetcher(SITE), tmp_path, today=day, subjects=["EXM"])
+    courses, manifest = read(tmp_path)
+    assert len(courses) == manifest["courseCount"] == 3
+    assert manifest["subjects"] == ["EXM", "SYN"]
+    assert not pending.exists()

@@ -40,7 +40,7 @@ const seasons: TermSeason[] = ["Winter", "Spring", "Summer", "Fall"];
 export const termOrder = (term: Term) => term.year * 4 + seasons.indexOf(term.season);
 
 /** The plan entry holding a course, earliest term first. */
-const findEntry = (plan: Plan, code: string) =>
+export const courseEntry = (plan: Plan, code: string) =>
   plan.terms
     .filter((t) => t.courses.includes(code))
     .toSorted((a, b) => termOrder(a.term) - termOrder(b.term))[0];
@@ -55,7 +55,7 @@ export function checkCourse(
   if (rule === null) {
     return lines.map((line) => ({ label: line.label, state: "manual", detail: line.manual ?? "" }));
   }
-  const own = findEntry(plan, course.code);
+  const own = courseEntry(plan, course.code);
   // A course not in the plan yet can use anything in the plan.
   const before = own ? termOrder(own.term) : Number.POSITIVE_INFINITY;
   const top = rule.kind === "all" ? rule.of : [rule];
@@ -79,8 +79,8 @@ function evaluate(rule: PrereqRule, plan: Plan, before: number, self: string): C
       return evaluateCourse(rule, plan, before);
     case "exclusion": {
       const others = rule.codes.filter((c) => c !== self);
-      const clash = others.find((c) => findEntry(plan, c));
-      const entry = clash && findEntry(plan, clash);
+      const clash = others.find((c) => courseEntry(plan, c));
+      const entry = clash && courseEntry(plan, clash);
       if (!entry) return { state: "met", detail: `${others.join(" and ")} isn't in your plan.` };
       const when = termLabel(entry.term);
       const where =
@@ -120,7 +120,7 @@ function evaluateCourse(
   plan: Plan,
   before: number,
 ): Check {
-  const entry = findEntry(plan, rule.code);
+  const entry = courseEntry(plan, rule.code);
   if (!entry) {
     return { state: "notMet", detail: `${rule.code} isn't in your plan.`, missing: [rule.code] };
   }
@@ -153,7 +153,7 @@ export function summarize(results: RequirementResult[]): ResultState | "none" {
 export const emptyPlan = (calendarYear: string): Plan => ({ version: 1, calendarYear, terms: [] });
 
 /** The earliest term a course is in, if it's in the plan. */
-export const termOf = (plan: Plan, code: string) => findEntry(plan, code)?.term;
+export const termOf = (plan: Plan, code: string) => courseEntry(plan, code)?.term;
 
 const termAt = (order: number): Term => ({
   season: seasons[order % 4] as TermSeason,
@@ -252,7 +252,7 @@ export function termOrderFix(
   plan: Plan,
   course: Pick<Course, "code" | "offered" | "rule" | "prerequisiteWording">,
 ): Plan | undefined {
-  if (findEntry(plan, course.code)?.status !== "planned") return undefined;
+  if (courseEntry(plan, course.code)?.status !== "planned") return undefined;
   if (summarize(checkCourse(course, plan)) !== "notMet") return undefined;
   const moved = addCourse(removeCourse(plan, course.code), course);
   return summarize(checkCourse(course, moved)) === "notMet" ? undefined : moved;
