@@ -14,9 +14,9 @@ CALENDAR_CATOID = {"2026-27": 69}
 REQUISITE = re.compile(
     r"^(pre-?\s?requisites?|pre- or co-?requisites?|co-?requisites?)\s*:", re.IGNORECASE
 )
-# Listed abbreviations and initials suppress a break even at the end of a sentence.
+# Listed abbreviations suppress a break even at the end of a sentence.
 SENTENCE_BREAK = re.compile(
-    r"(?<=\.)(?<!\b[A-Z]\.)(?<!\b(?i:st|no)\.)(?<!\b(?i:e\.g|i\.e|etc)\.)"
+    r"(?<=\.)(?<!\b(?i:st|no)\.)(?<!\b(?i:e\.g|i\.e|etc)\.)"
     r"(?<!\b(?i:dept|ph\.d)\.)(?<!\b(?i:approx)\.)\s+(?=[A-Z])"
 )
 

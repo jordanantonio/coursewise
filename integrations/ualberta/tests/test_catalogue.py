@@ -125,7 +125,6 @@ def test_prerequisite_wording_keeps_every_requisite_sentence_verbatim():
         "Approval from the Ph.D. Program Director",
         "A certificate from St. Example College",
         "Approval under Policy No. Seven",
-        "Approval from A. Example",
     ],
 )
 def test_prerequisite_wording_keeps_abbreviations_within_a_sentence(prerequisite):
@@ -133,10 +132,12 @@ def test_prerequisite_wording_keeps_abbreviations_within_a_sentence(prerequisite
     assert prerequisite_wording(f"{wording} Credit is limited.") == wording
 
 
-def test_prerequisite_wording_still_splits_sentences():
-    assert prerequisite_wording("Prerequisite: SYN 101. Credit is limited.") == (
-        "Prerequisite: SYN 101."
-    )
+@pytest.mark.parametrize(
+    "prerequisite", ["SYN 101", "SYN 101 with a minimum grade of C"]
+)
+def test_prerequisite_wording_still_splits_sentences(prerequisite):
+    wording = f"Prerequisite: {prerequisite}."
+    assert prerequisite_wording(f"{wording} Note: credit is limited.") == wording
 
 
 def test_prerequisite_wording_handles_pre_or_corequisites():
