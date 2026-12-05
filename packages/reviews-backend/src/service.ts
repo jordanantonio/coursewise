@@ -242,11 +242,12 @@ export class ReviewsService {
       };
     }
 
-    // Hash the email before touching the rate limiter so plaintext emails are never stored.
+    // Hash the canonical email before touching the rate limiter so plaintext emails are never
+    // stored and `+tag` / dot-alias variants share the same quota.
     const emailLimitKey = await computeRateLimitKeyHash(
       this.hmacSecret,
       "verify:email",
-      parsedEmail.normalized,
+      parsedEmail.canonical,
     );
     const emailLimit = await this.rateLimiter.consume(
       emailLimitKey,
@@ -291,7 +292,7 @@ export class ReviewsService {
     const tokenHash = await sha256Hex(token);
     const dedupeHash = await computeOfferingDedupeHash(
       this.hmacSecret,
-      parsedEmail.normalized,
+      parsedEmail.canonical,
       offering.courseCode,
       offering.term,
     );
@@ -470,6 +471,31 @@ export class ReviewsService {
       };
     }
 
+    // Construct and validate the review BEFORE mutating store state (token consumption / dedupe)
+    // so validation failures never burn the token or permanently lock out the student.
+    const review: CourseReview = {
+      id: generateReviewId(),
+      courseCode: normalizedCourseCode,
+      instructor: validated.value.instructor,
+      term: validated.value.term,
+      ratings: validated.value.ratings,
+      comment: validated.value.comment,
+      moderationStatus: "pending",
+    };
+
+    const schemaCheck = validateCourseReview(review);
+    if (!schemaCheck.ok) {
+      return {
+        ok: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          status: 400,
+          message: "Constructed review failed schema validation.",
+          details: schemaCheck.errors,
+        },
+      };
+    }
+
     // Consume token atomically to prevent concurrent replay.
     const consumed = await this.store.markVerificationUsed(tokenHash, timestamp);
     if (!consumed) {
@@ -496,36 +522,26 @@ export class ReviewsService {
       };
     }
 
-    const review: CourseReview = {
-      id: generateReviewId(),
-      courseCode: normalizedCourseCode,
-      instructor: validated.value.instructor,
-      term: validated.value.term,
-      ratings: validated.value.ratings,
-      comment: validated.value.comment,
-      moderationStatus: "pending",
-    };
-
-    const schemaCheck = validateCourseReview(review);
-    if (!schemaCheck.ok) {
-      return {
-        ok: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          status: 400,
-          message: "Constructed review failed schema validation.",
-          details: schemaCheck.errors,
-        },
-      };
-    }
-
     const record: StoredReviewRecord = {
       review: schemaCheck.value,
       submittedAt: isoNow,
       updatedAt: isoNow,
       history: [],
     };
-    await this.store.saveReview(record);
+    try {
+      await this.store.saveReview(record);
+    } catch (err) {
+      // Roll back the newly recorded dedupe hash so transient storage failures do not
+      // permanently lock the student out of retrying with a new verification code.
+      if (this.store.deleteDedupeHash) {
+        try {
+          await this.store.deleteDedupeHash(challenge.dedupeHash);
+        } catch {
+          // Best-effort rollback; surface the original saveReview error.
+        }
+      }
+      throw err;
+    }
 
     return {
       ok: true,

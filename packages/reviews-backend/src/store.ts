@@ -37,6 +37,10 @@ export class InMemoryReviewStore implements ReviewStore {
     return true;
   }
 
+  async deleteDedupeHash(dedupeHash: string): Promise<void> {
+    this.dedupeHashes.delete(dedupeHash);
+  }
+
   async saveReview(record: StoredReviewRecord): Promise<void> {
     this.reviews.set(record.review.id, structuredClone(record));
   }

@@ -72,13 +72,56 @@ export function normalizeCourseCode(courseCode: string): string {
   return courseCode.trim().replace(/\s+/g, " ").toUpperCase();
 }
 
+const DEFAULT_DOT_INSENSITIVE_DOMAINS = new Set(["gmail.com", "googlemail.com", "ualberta.ca"]);
+
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
 /**
+ * Canonicalizes an email address for deduplication and per-email rate-limiting:
+ * - trims and lowercases the address
+ * - strips RFC 5233 `+tag` subaddressing from the local part
+ * - strips `.` characters from the local part for Google Workspace / Gmail domains
+ *   (including `ualberta.ca`) where dots are ignored for delivery
+ *
+ * The original validated `normalizeEmail` value should still be used for email delivery.
+ */
+export function canonicalizeEmail(
+  email: string,
+  dotInsensitiveDomains?: ReadonlySet<string> | readonly string[],
+): string {
+  const normalized = normalizeEmail(email);
+  const atIndex = normalized.indexOf("@");
+  if (atIndex === -1 || normalized.indexOf("@", atIndex + 1) !== -1) {
+    return normalized;
+  }
+  const localPart = normalized.slice(0, atIndex);
+  const domain = normalized.slice(atIndex + 1);
+  const plusIndex = localPart.indexOf("+");
+  const withoutTag = plusIndex === -1 ? localPart : localPart.slice(0, plusIndex);
+
+  let isDotInsensitive = false;
+  if (dotInsensitiveDomains === undefined) {
+    isDotInsensitive = DEFAULT_DOT_INSENSITIVE_DOMAINS.has(domain);
+  } else if (dotInsensitiveDomains instanceof Set) {
+    isDotInsensitive = dotInsensitiveDomains.has(domain);
+  } else {
+    for (const d of dotInsensitiveDomains) {
+      if (d.trim().toLowerCase().replace(/^@/, "") === domain) {
+        isDotInsensitive = true;
+        break;
+      }
+    }
+  }
+
+  const canonicalLocal = isDotInsensitive ? withoutTag.replaceAll(".", "") : withoutTag;
+  return `${canonicalLocal}@${domain}`;
+}
+
+/**
  * Computes the keyed one-way HMAC-SHA256 hash for per-offering deduplication
- * (`email + course + term + server secret`). Unambiguous JSON tuple serialization
+ * (`canonical email + course + term + server secret`). Unambiguous JSON tuple serialization
  * prevents delimiter-collision attacks across fields.
  */
 export async function computeOfferingDedupeHash(
@@ -86,10 +129,11 @@ export async function computeOfferingDedupeHash(
   email: string,
   courseCode: string,
   term: Term,
+  dotInsensitiveDomains?: ReadonlySet<string> | readonly string[],
 ): Promise<string> {
   const canonical = JSON.stringify([
     "coursewise:review-dedupe:v1",
-    normalizeEmail(email),
+    canonicalizeEmail(email, dotInsensitiveDomains),
     normalizeCourseCode(courseCode),
     term.season,
     term.year,
