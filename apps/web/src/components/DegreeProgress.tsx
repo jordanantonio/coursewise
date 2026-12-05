@@ -383,6 +383,11 @@ function ProgramResult({
             Official {calendarLabel(progress.program.calendarYear)} calendar
           </span>
           <span>“{progress.program.wording}”</span>
+          <a
+            href={`/roadmap?program=${encodeURIComponent(progress.program.id)}&year=${encodeURIComponent(progress.program.calendarYear)}`}
+          >
+            View {progress.program.title} prerequisite roadmap
+          </a>
           <a href={progress.program.officialUrl}>
             See official {calendarLabel(progress.program.calendarYear)} program rules
           </a>

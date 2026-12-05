@@ -1,9 +1,16 @@
 ---
 // Course page per the v6 handoff. Static HTML: fully readable with JavaScript off.
 // Two small islands add the plan: the Add toggle and the checked requirement lines.
-import { type Course, type CourseReview, requirementParts } from "@coursewise/core";
+import {
+  buildCourseRoadmap,
+  type Course,
+  type CourseReview,
+  type RoadmapCourse,
+  requirementParts,
+} from "@coursewise/core";
 import { CheckedPrerequisites, PlanStatus } from "../../components/CoursePlan.tsx";
 import { CourseReviews } from "../../components/CourseReviews.tsx";
+import { CourseRoadmap } from "../../components/CourseRoadmap.tsx";
 import chevronLeft from "../../icons/chevron-left.svg?raw";
 import chevronRight from "../../icons/chevron-right.svg?raw";
 import external from "../../icons/external.svg?raw";
@@ -23,34 +30,59 @@ export function getStaticPaths() {
     set.add(section.instructor);
     instructorsByCourse.set(section.courseCode, set);
   }
-  return courses.map((course) => ({
-    params: { code: courseSlug(course.code) },
-    props: {
-      course,
-      availableCodes: [
-        ...new Set(
-          requirementParts(course.rule)
-            .flat()
-            .flatMap((part) =>
-              typeof part !== "string" && codes.has(part.code) ? [part.code] : [],
-            ),
-        ),
-      ],
-      courseReviews: reviewsForCourse(course.code),
-      suggestedInstructors: [...(instructorsByCourse.get(course.code) ?? [])].toSorted(),
-      unlockedCourses: coursesUnlockedBy(courses, course.code),
-    },
-  }));
+  const byCode = new Map(courses.map((c) => [c.code, c]));
+  const toRoadmapCourse = (c: Course): RoadmapCourse => ({
+    code: c.code,
+    title: c.title,
+    credits: c.credits,
+    offered: c.offered,
+    rule: c.rule,
+    prerequisiteWording: c.prerequisiteWording,
+    calendarYear: c.calendarYear,
+  });
+  return courses.map((course) => {
+    const graph = buildCourseRoadmap(course.code, courses);
+    const roadmapCourses = graph.nodes.flatMap((n) => {
+      const found = byCode.get(n.code);
+      return found ? [toRoadmapCourse(found)] : [];
+    });
+    return {
+      params: { code: courseSlug(course.code) },
+      props: {
+        course,
+        availableCodes: [
+          ...new Set(
+            requirementParts(course.rule)
+              .flat()
+              .flatMap((part) =>
+                typeof part !== "string" && codes.has(part.code) ? [part.code] : [],
+              ),
+          ),
+        ],
+        courseReviews: reviewsForCourse(course.code),
+        suggestedInstructors: [...(instructorsByCourse.get(course.code) ?? [])].toSorted(),
+        unlockedCourses: coursesUnlockedBy(courses, course.code),
+        roadmapCourses,
+      },
+    };
+  });
 }
 
-const { course, availableCodes, courseReviews, suggestedInstructors, unlockedCourses } =
-  Astro.props as {
-    course: Course;
-    availableCodes: string[];
-    courseReviews: CourseReview[];
-    suggestedInstructors: string[];
-    unlockedCourses: Course[];
-  };
+const {
+  course,
+  availableCodes,
+  courseReviews,
+  suggestedInstructors,
+  unlockedCourses,
+  roadmapCourses,
+} = Astro.props as {
+  course: Course;
+  availableCodes: string[];
+  courseReviews: CourseReview[];
+  suggestedInstructors: string[];
+  unlockedCourses: Course[];
+  roadmapCourses: RoadmapCourse[];
+};
 const reviewSubmissionConfig = readReviewSubmissionConfig();
 const calendar = `${calendarLabel(course.calendarYear)} calendar`;
 const moreLinks = [
@@ -86,6 +118,16 @@ const moreLinks = [
             </div>
           )
         }
+      </section>
+
+      <section class="tile main" aria-labelledby="roadmap-heading">
+        <CourseRoadmap
+          client:load
+          courseCode={course.code}
+          calendarYear={course.calendarYear}
+          roadmapCourses={roadmapCourses}
+          headingId="roadmap-heading"
+        />
       </section>
 
       <CourseReviews

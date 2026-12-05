@@ -1,0 +1,122 @@
+.dialog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: 1120px;
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cw-radius-tile);
+  background: var(--cw-surface);
+  color: var(--cw-ink);
+  box-shadow: 0 20px 60px rgba(22, 24, 29, 0.24);
+  overflow: hidden;
+}
+
+.dialog::backdrop {
+  background: rgba(22, 24, 29, 0.48);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--cw-divider);
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--cw-text-tile-title);
+}
+
+.subtitle {
+  margin: 0;
+  font: var(--cw-text-small);
+  color: var(--cw-text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.fullLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--cw-radius-pill);
+  border: 1px solid var(--cw-border);
+  background: var(--cw-surface);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cw-ink);
+  text-decoration: none;
+  transition: background-color var(--cw-ease);
+}
+
+.fullLink:hover {
+  background: var(--cw-row-hover);
+  color: var(--cw-link);
+}
+
+.closeBtn {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--cw-radius-pill);
+  border: 0;
+  background: var(--cw-ink);
+  color: var(--cw-surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--cw-ease);
+}
+
+.closeBtn:hover {
+  background: var(--cw-ink-hover);
+}
+
+.body {
+  padding: 18px 24px 24px;
+  overflow-y: auto;
+}
+
+.empty {
+  margin: 0;
+  font: var(--cw-text-small);
+  color: var(--cw-text-2);
+}
+
+@media (max-width: 640px) {
+  .dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+  .inner {
+    max-height: calc(100vh - 16px);
+  }
+  .header {
+    padding: 16px;
+  }
+  .body {
+    padding: 16px;
+  }
+}

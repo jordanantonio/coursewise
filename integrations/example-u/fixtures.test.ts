@@ -1,4 +1,6 @@
 import {
+  buildCourseRoadmap,
+  buildProgramRoadmap,
   type Course,
   type CourseReview,
   checkCourse,
@@ -156,5 +158,17 @@ describe("@coursewise/core works on a second university", () => {
       instructor: "Dr. Riley Okafor",
     });
     expect(filtered.totalCount).toBe(2);
+  });
+
+  test("buildCourseRoadmap and buildProgramRoadmap work with 4-digit codes", () => {
+    const courseMap = buildCourseRoadmap("CSC 2400", courses, { plan });
+    expect(courseMap.nodes.map((n) => n.code)).toContain("CSC 1100");
+    expect(courseMap.nodes.map((n) => n.code)).toContain("CSC 2200");
+    expect(courseMap.nodes.map((n) => n.code)).toContain("CSC 3900");
+
+    const bcs = findProgram(programs, "example-poly/bcs", "2026-27") as Program;
+    const programMap = buildProgramRoadmap(bcs, courses, { plan });
+    expect(programMap.nodes.some((n) => n.code === "CSC 2400")).toBe(true);
+    expect(programMap.edges.some((e) => e.from === "CSC 2200" && e.to === "CSC 2400")).toBe(true);
   });
 });

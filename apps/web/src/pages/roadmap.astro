@@ -1,0 +1,23 @@
+---
+// Program, subject, and course prerequisite roadmap explorer.
+import { ProgramRoadmap } from "../components/ProgramRoadmap.tsx";
+import Page from "../layouts/Page.astro";
+import { courses } from "../lib/courses.ts";
+import { programs } from "../lib/programs.ts";
+
+const roadmapCourses = courses.map(
+  ({ code, title, credits, offered, rule, prerequisiteWording, calendarYear }) => ({
+    code,
+    title,
+    credits,
+    offered,
+    rule,
+    prerequisiteWording,
+    calendarYear,
+  }),
+);
+---
+
+<Page title="Roadmap" current="roadmap">
+  <ProgramRoadmap client:load courses={roadmapCourses} programs={programs} />
+</Page>
