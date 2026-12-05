@@ -4,8 +4,12 @@ import {
   filterReviews,
   formatRating,
   isApprovedReview,
+  REVIEW_COMMENT_MAX_LENGTH,
   ratingDistribution,
   summarizeCourseReviews,
+  toApprovedPublicReview,
+  validateCourseReview,
+  validateReviewSubmission,
 } from "./src/index.ts";
 
 const sampleReviews: CourseReview[] = [
@@ -164,5 +168,112 @@ describe("summarizeCourseReviews", () => {
     ]);
     expect(formatRating(4)).toBe("4.0");
     expect(formatRating(4.3)).toBe("4.3");
+  });
+});
+
+describe("review validation and public projection", () => {
+  test("validateReviewSubmission accepts valid ratings-only and commented drafts", () => {
+    const withComment = validateReviewSubmission({
+      courseCode: "  SYN 301  ",
+      instructor: " Dr. Alex Rivera ",
+      term: { season: "Fall", year: 2025 },
+      ratings: { overall: 5, clarity: 4, workload: 3, assessment: 5 },
+      comment: "  Helpful lectures and clear labs.  ",
+    });
+    expect(withComment).toEqual({
+      ok: true,
+      value: {
+        courseCode: "SYN 301",
+        instructor: "Dr. Alex Rivera",
+        term: { season: "Fall", year: 2025 },
+        ratings: { overall: 5, clarity: 4, workload: 3, assessment: 5 },
+        comment: "Helpful lectures and clear labs.",
+      },
+    });
+
+    const blankComment = validateReviewSubmission({
+      courseCode: "SYN 301",
+      instructor: "Dr. Alex Rivera",
+      term: { season: "Winter", year: 2026 },
+      ratings: { overall: 4, clarity: 4, workload: 4, assessment: 4 },
+      comment: "   ",
+    });
+    expect(blankComment).toEqual({
+      ok: true,
+      value: {
+        courseCode: "SYN 301",
+        instructor: "Dr. Alex Rivera",
+        term: { season: "Winter", year: 2026 },
+        ratings: { overall: 4, clarity: 4, workload: 4, assessment: 4 },
+        comment: null,
+      },
+    });
+  });
+
+  test("validateReviewSubmission rejects PII fields, out-of-range ratings, and long comments", () => {
+    const withPii = validateReviewSubmission({
+      courseCode: "SYN 301",
+      instructor: "Dr. Alex Rivera",
+      term: { season: "Fall", year: 2025 },
+      ratings: { overall: 5, clarity: 5, workload: 3, assessment: 4 },
+      comment: null,
+      email: "student@example.edu",
+    });
+    expect(withPii.ok).toBe(false);
+    if (!withPii.ok) {
+      expect(withPii.errors.join(" ")).toContain("email");
+    }
+
+    const badRatings = validateReviewSubmission({
+      courseCode: "SYN 301",
+      instructor: "Dr. Alex Rivera",
+      term: { season: "Fall", year: 2025 },
+      ratings: { overall: 6, clarity: 0, workload: 2.5, assessment: 4 },
+      comment: "a".repeat(REVIEW_COMMENT_MAX_LENGTH + 1),
+    });
+    expect(badRatings.ok).toBe(false);
+    if (!badRatings.ok) {
+      expect(badRatings.errors.length).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  test("validateCourseReview enforces review.schema.json strictly", () => {
+    expect(validateCourseReview(sampleReviews[0]).ok).toBe(true);
+    expect(validateCourseReview(sampleReviews[1]).ok).toBe(true);
+
+    const emptyComment = validateCourseReview({ ...sampleReviews[0], comment: "" });
+    expect(emptyComment.ok).toBe(false);
+
+    const extraProp = validateCourseReview({ ...sampleReviews[0], dedupeHash: "abc123" });
+    expect(extraProp.ok).toBe(false);
+
+    const badYear = validateCourseReview({
+      ...sampleReviews[0],
+      term: { season: "Fall", year: 1899 },
+    });
+    expect(badYear.ok).toBe(false);
+  });
+
+  test("toApprovedPublicReview strips extra runtime properties and rejects non-approved reviews", () => {
+    const leaky = {
+      ...sampleReviews[0],
+      submittedAt: "2026-01-01T00:00:00Z",
+      dedupeHash: "secret",
+    } as CourseReview;
+
+    const projected = toApprovedPublicReview(leaky);
+    expect(projected).toEqual(sampleReviews[0]);
+    expect(Object.keys(projected ?? {})).toEqual([
+      "id",
+      "courseCode",
+      "instructor",
+      "term",
+      "ratings",
+      "comment",
+      "moderationStatus",
+    ]);
+
+    expect(toApprovedPublicReview(sampleReviews[3])).toBeNull();
+    expect(toApprovedPublicReview(sampleReviews[4])).toBeNull();
   });
 });

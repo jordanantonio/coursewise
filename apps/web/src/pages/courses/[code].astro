@@ -9,11 +9,20 @@ import chevronRight from "../../icons/chevron-right.svg?raw";
 import external from "../../icons/external.svg?raw";
 import Page from "../../layouts/Page.astro";
 import { calendarLabel, courseFacts, courseSlug, courses } from "../../lib/courses.ts";
+import { readReviewSubmissionConfig } from "../../lib/review-submission-config.ts";
 import { isSyntheticReviews, reviewsForCourse } from "../../lib/reviews.ts";
+import { sections } from "../../lib/sections.ts";
 import { coursesUnlockedBy } from "../../lib/unlocks.ts";
 
 export function getStaticPaths() {
   const codes = new Set(courses.map((c) => c.code));
+  const instructorsByCourse = new Map<string, Set<string>>();
+  for (const section of sections) {
+    if (!section.instructor) continue;
+    const set = instructorsByCourse.get(section.courseCode) ?? new Set<string>();
+    set.add(section.instructor);
+    instructorsByCourse.set(section.courseCode, set);
+  }
   return courses.map((course) => ({
     params: { code: courseSlug(course.code) },
     props: {
@@ -28,17 +37,21 @@ export function getStaticPaths() {
         ),
       ],
       courseReviews: reviewsForCourse(course.code),
+      suggestedInstructors: [...(instructorsByCourse.get(course.code) ?? [])].toSorted(),
       unlockedCourses: coursesUnlockedBy(courses, course.code),
     },
   }));
 }
 
-const { course, availableCodes, courseReviews, unlockedCourses } = Astro.props as {
-  course: Course;
-  availableCodes: string[];
-  courseReviews: CourseReview[];
-  unlockedCourses: Course[];
-};
+const { course, availableCodes, courseReviews, suggestedInstructors, unlockedCourses } =
+  Astro.props as {
+    course: Course;
+    availableCodes: string[];
+    courseReviews: CourseReview[];
+    suggestedInstructors: string[];
+    unlockedCourses: Course[];
+  };
+const reviewSubmissionConfig = readReviewSubmissionConfig();
 const calendar = `${calendarLabel(course.calendarYear)} calendar`;
 const moreLinks = [
   {
@@ -81,6 +94,8 @@ const moreLinks = [
         reviews={courseReviews}
         headingId="reviews-heading"
         isSynthetic={isSyntheticReviews}
+        submissionConfig={reviewSubmissionConfig}
+        suggestedInstructors={suggestedInstructors}
       />
     </div>
 

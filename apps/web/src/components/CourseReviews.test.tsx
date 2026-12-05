@@ -53,4 +53,48 @@ describe("CourseReviews", () => {
     expect(html).toContain("No student reviews yet for this course.");
     expect(html).not.toContain("Moderated comments");
   });
+
+  test("hides the submission UI by default when the ADR-0007 launch gate is closed", () => {
+    const html = renderToStaticMarkup(
+      <CourseReviews courseCode="SYN 301" reviews={reviewFixtures} />,
+    );
+
+    expect(html).not.toContain("Write a review");
+    expect(html).not.toContain("Verify your student email");
+    expect(html).toContain(
+      "Live submissions stay closed until the moderation policy and legal and privacy review are complete.",
+    );
+  });
+
+  test("renders an accessible ratings-first submission form with privacy and non-affiliation notices when enabled", () => {
+    const html = renderToStaticMarkup(
+      <CourseReviews
+        courseCode="SYN 301"
+        reviews={reviewFixtures}
+        submissionConfig={{
+          enabled: true,
+          apiBaseUrl: "/api/reviews",
+          allowedDomain: "ualberta.ca",
+        }}
+        suggestedInstructors={["Dr. Alex Rivera"]}
+        initialFormOpen
+      />,
+    );
+
+    expect(html).toContain("Hide review form");
+    expect(html).toContain("Review SYN 301");
+    expect(html).toContain("Overall 1 out of 5");
+    expect(html).toContain("Clarity 5 out of 5");
+    expect(html).toContain("Workload 3 out of 5");
+    expect(html).toContain("Assessment 4 out of 5");
+    expect(html).toContain("Written comment (optional)");
+    expect(html).toContain("Institutional email (@ualberta.ca)");
+    expect(html).toContain("Send verification code");
+    expect(html).toContain("Privacy notice:");
+    expect(html).toContain("discarded immediately and never stored or published");
+    expect(html).toContain("Non-affiliation:");
+    expect(html).toContain("not affiliated with or endorsed by the University of Alberta");
+    // Site-wide copy rule checked across course pages.
+    expect(html).not.toMatch(/eligible|approved|you can take this/i);
+  });
 });
