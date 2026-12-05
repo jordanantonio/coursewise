@@ -1,0 +1,342 @@
+---
+// Static About, data provenance, privacy, and accessibility page.
+// Works completely without JavaScript.
+import external from "../icons/external.svg?raw";
+import Page from "../layouts/Page.astro";
+import { calendarLabel, courses, hasSyntheticCourses } from "../lib/courses.ts";
+
+const courseCount = courses.length;
+const isSynthetic = hasSyntheticCourses(courses);
+const calendarYears = [...new Set(courses.map((course) => course.calendarYear))]
+  .toSorted()
+  .map(calendarLabel);
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
+const calendarYearSummary =
+  calendarYears.length > 0 ? listFormat.format(calendarYears) : "None loaded";
+const datasetStatus = isSynthetic
+  ? "Synthetic demo fixtures (made-up courses)"
+  : "Live university data bundle";
+
+const takedownUrl =
+  "https://github.com/jordanantonio/coursewise/issues/new?template=data_correction.yml";
+const repoUrl = "https://github.com/jordanantonio/coursewise";
+
+const links = [
+  {
+    href: "https://calendar.ualberta.ca/",
+    label: "Official UAlberta calendar",
+    hint: "Verify course rules and degree requirements",
+  },
+  {
+    href: takedownUrl,
+    label: "Data concerns or takedown",
+    hint: "Report inaccuracies or request a 48-hour takedown",
+  },
+  {
+    href: repoUrl,
+    label: "Coursewise on GitHub",
+    hint: "Source code, roadmap, and documentation",
+  },
+];
+---
+
+<Page title="About and privacy" current="about">
+  <div class="title-content" slot="title">
+    <h1>About and privacy</h1>
+    <p class="lead">
+      How Coursewise works, what dataset is currently loaded, how your plan stays private, and our
+      accessibility commitments.
+    </p>
+  </div>
+
+  <div class="body">
+    <div class="primary">
+      <section class="tile" aria-labelledby="advisory-heading">
+        <h2 id="advisory-heading">Advisory planning only</h2>
+        <p>
+          Coursewise is an independent, open-source academic planning tool for exploring courses,
+          checking prerequisite rules, tracking degree progress, and comparing timetable options.
+        </p>
+        <p>
+          Coursewise is not affiliated with or endorsed by the University of Alberta or any other
+          institution. Parsed prerequisite rules sit beside the official calendar wording, and
+          requirements that cannot be checked automatically—such as minimum grades or department
+          consent—are marked “Check yourself”. Always confirm official course rules, registration
+          requirements, and graduation standing with the official university calendar and an
+          academic advisor.
+        </p>
+      </section>
+
+      <section class="tile" aria-labelledby="data-heading">
+        <h2 id="data-heading">Data sources and calendar years</h2>
+        <dl class="facts" aria-label="Active dataset summary">
+          <div class="fact">
+            <dt>Active dataset</dt>
+            <dd>{datasetStatus}</dd>
+          </div>
+          <div class="fact">
+            <dt>Loaded courses</dt>
+            <dd>{courseCount} {courseCount === 1 ? "course" : "courses"}</dd>
+          </div>
+          <div class="fact">
+            <dt>Calendar years</dt>
+            <dd>{calendarYearSummary}</dd>
+          </div>
+        </dl>
+        <p>
+          Academic data is versioned by calendar year so historical requirements stay preserved and
+          plans can be checked against the calendar year that applies to a student. Public pages
+          include only public catalogue fields—course code, title, credits, terms offered,
+          prerequisite wording, parsed rules, and links to official university pages. Full course
+          descriptions remain on official university websites.
+        </p>
+        <p>
+          Real university data is never committed to the Git repository. Production builds load a
+          private data bundle when available, while preview builds and local defaults fall back to
+          synthetic demo fixtures. If a university objects to hosted course data, maintainers delete
+          the bundle and rebuild the site within 48 hours.
+        </p>
+      </section>
+
+      <section class="tile" aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading">Privacy</h2>
+        <ul class="details">
+          <li>
+            <strong>Browser-only plans:</strong> Your course plan, completed terms, and timetable
+            selections stay in your browser’s <code>localStorage</code> and are never sent to a
+            Coursewise server.
+          </li>
+          <li>
+            <strong>Local export and import:</strong> Saving or moving a plan uses a local JSON file
+            on your device that you control.
+          </li>
+          <li>
+            <strong>Cookieless analytics only:</strong> The hosted site uses only cookieless
+            Cloudflare Web Analytics for aggregate traffic counts—no cookies, no cross-site
+            tracking, and no third-party advertising or analytics scripts.
+          </li>
+          <li>
+            <strong>Student reviews remain gated:</strong> Live student review submissions stay
+            disabled until the project’s legal and privacy review and moderation policy are
+            complete. Future published review records will keep reviewer identities hidden and
+            require human moderation before written comments appear.
+          </li>
+        </ul>
+      </section>
+
+      <section class="tile" aria-labelledby="accessibility-heading">
+        <h2 id="accessibility-heading">Accessibility</h2>
+        <p>
+          Coursewise aims to meet WCAG 2.2 AA and treats accessibility and inclusive language as
+          foundational requirements.
+        </p>
+        <ul class="details">
+          <li>
+            <strong>Keyboard navigation:</strong> Interactive controls are reachable by keyboard
+            with visible focus outlines and logical focus order.
+          </li>
+          <li>
+            <strong>Screen reader semantics:</strong> Landmarks, headings, labels, and requirement
+            statuses pair icons with plain-language text instead of relying on colour alone.
+          </li>
+          <li>
+            <strong>Reflow and text scaling:</strong> Pages reflow cleanly on narrow mobile screens
+            down to 320px and support 200% text scaling without horizontal overflow.
+          </li>
+          <li>
+            <strong>Readable without JavaScript:</strong> Core course pages, official prerequisite
+            wording, official links, and this page work with JavaScript turned off.
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <aside class="tile side" aria-labelledby="links-heading">
+      <h2 id="links-heading">Official sources and contact</h2>
+      <ul class="links">
+        {
+          links.map(({ href, label, hint }) => (
+            <li>
+              <a class="row" href={href}>
+                <span class="row-text">
+                  <strong>{label}</strong>
+                  <span class="hint">{hint}</span>
+                </span>
+                <span class="icon" aria-hidden="true" set:html={external} />
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </aside>
+  </div>
+</Page>
+
+<style>
+  .title-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .lead {
+    margin: 0;
+    max-width: 68ch;
+    color: var(--cw-text-2);
+    overflow-wrap: break-word;
+  }
+  .body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cw-page-pad);
+    align-items: flex-start;
+  }
+  .tile {
+    background: var(--cw-surface);
+    border-radius: var(--cw-radius-tile);
+    box-sizing: border-box;
+    padding: var(--cw-tile-pad);
+    min-width: 0;
+  }
+  .primary {
+    flex: 999 1 560px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cw-page-pad);
+  }
+  .side {
+    flex: 1 1 360px;
+    min-width: 0;
+    max-width: var(--cw-side-width);
+    padding: 24px 28px 12px;
+  }
+  h2 {
+    margin: 0 0 12px;
+    font: var(--cw-text-tile-title);
+    overflow-wrap: break-word;
+  }
+  p {
+    margin: 0 0 12px;
+    max-width: 72ch;
+    color: var(--cw-text-2);
+    overflow-wrap: break-word;
+  }
+  p:last-child {
+    margin-bottom: 0;
+  }
+  .facts {
+    margin: 0 0 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 10px;
+  }
+  .fact {
+    background: var(--cw-surface-muted);
+    border-radius: var(--cw-radius-row);
+    padding: 12px 16px;
+    min-width: 0;
+  }
+  dt {
+    font: var(--cw-text-label);
+    color: var(--cw-text-3);
+    margin-bottom: 4px;
+    overflow-wrap: break-word;
+  }
+  dd {
+    margin: 0;
+    font-weight: 500;
+    color: var(--cw-ink);
+    overflow-wrap: break-word;
+  }
+  .details {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .details li {
+    padding: 12px 0;
+    border-top: 1px solid var(--cw-divider);
+    color: var(--cw-text-2);
+    max-width: 72ch;
+    overflow-wrap: break-word;
+  }
+  .details li:first-child {
+    padding-top: 4px;
+    border-top: 0;
+  }
+  .details li:last-child {
+    padding-bottom: 0;
+  }
+  .details strong {
+    color: var(--cw-ink);
+    font-weight: 600;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--cw-surface-muted);
+    padding: 1px 6px;
+    border-radius: 6px;
+    color: var(--cw-ink);
+    overflow-wrap: anywhere;
+  }
+  .links {
+    list-style: none;
+    margin: 0 -8px;
+    padding: 0;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 10px 8px;
+    border-top: 1px solid var(--cw-divider);
+    border-radius: var(--cw-radius-row);
+    text-decoration: none;
+    transition: background-color var(--cw-ease);
+  }
+  .row:hover {
+    background: var(--cw-row-hover);
+  }
+  .row-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .row strong {
+    font-weight: 600;
+    overflow-wrap: break-word;
+  }
+  .hint {
+    font-size: 14px;
+    color: var(--cw-text-2);
+    overflow-wrap: break-word;
+  }
+  .icon {
+    flex: none;
+    display: inline-flex;
+  }
+  @media (max-width: 640px) {
+    .primary,
+    .side {
+      flex-basis: 100%;
+    }
+    .tile,
+    .side {
+      padding: 20px 16px;
+    }
+    .side {
+      max-width: none;
+      padding-bottom: 12px;
+    }
+    .fact {
+      padding: 12px 14px;
+    }
+  }
+</style>

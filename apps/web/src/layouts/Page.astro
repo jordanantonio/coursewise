@@ -6,7 +6,7 @@ import { courses, hasSyntheticCourses } from "../lib/courses.ts";
 
 interface Props {
   title: string;
-  current?: "courses" | "plan" | "timetable";
+  current?: "courses" | "plan" | "timetable" | "about";
 }
 
 const { title, current } = Astro.props;
@@ -66,7 +66,12 @@ const takedownUrl =
           Advisory only: confirm with the
           <a href="https://calendar.ualberta.ca/">official calendar</a> or an academic advisor.
         </span>
-        <a class="takedown" href={takedownUrl}>Data concerns or takedown</a>
+        <span class="footer-links">
+          <a href="/about" aria-current={current === "about" ? "page" : undefined}>
+            About and privacy
+          </a>
+          <a class="takedown" href={takedownUrl}>Data concerns or takedown</a>
+        </span>
       </footer>
     </div>
   </body>
@@ -186,8 +191,15 @@ const takedownUrl =
     font-weight: 500;
     color: var(--cw-ink);
   }
-  .takedown {
+  .footer-links {
     margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  footer a[aria-current="page"] {
+    font-weight: 500;
+    color: var(--cw-ink);
   }
   /* Stopgap phone layout until #22's phone designs land. */
   @media (max-width: 640px) {
@@ -236,10 +248,12 @@ const takedownUrl =
     footer a {
       display: inline-block;
       padding-block: 2px;
-    }
-    .takedown {
-      margin-left: 0;
       min-height: 24px;
+      box-sizing: border-box;
+    }
+    .footer-links {
+      margin-left: 0;
+      gap: 10px 16px;
     }
   }
 </style>
