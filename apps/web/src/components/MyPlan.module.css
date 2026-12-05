@@ -20,6 +20,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 .titleText h1 {
   margin: 0;
@@ -33,6 +34,7 @@
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .primary,
@@ -87,6 +89,7 @@
 }
 .side {
   flex: 1 1 360px;
+  min-width: 0;
   max-width: var(--cw-side-width);
   padding: 24px 28px 16px;
 }
@@ -115,6 +118,7 @@
 }
 .issueText {
   flex: 1 1 320px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -178,11 +182,13 @@
 .row {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 6px 8px;
   border-radius: 8px;
   text-decoration: none;
   transition: background-color var(--cw-ease);
@@ -196,13 +202,11 @@
   font-weight: 600;
 }
 .rowTitle {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   font-size: 14px;
   color: var(--cw-text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .add {
   display: inline-flex;
@@ -242,4 +246,49 @@ button.add {
   background: none;
   font-family: inherit;
   cursor: pointer;
+}
+@media (max-width: 640px) {
+  .titleTile {
+    padding: 20px 16px;
+    gap: 16px;
+  }
+  .titleText h1 {
+    font-size: 26px;
+    line-height: 1.15;
+  }
+  .main,
+  .side {
+    flex-basis: 100%;
+    padding: 20px 16px 16px;
+  }
+  .side {
+    max-width: none;
+  }
+  .issue {
+    gap: 10px 12px;
+  }
+  .issueText {
+    flex: 1 1 180px;
+  }
+  .term h3 {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .rowItem {
+    flex-wrap: wrap;
+    padding: 4px 0 8px;
+    gap: 4px 8px;
+  }
+  .row {
+    flex: 1 1 100%;
+  }
+  .rowCode {
+    width: auto;
+  }
+  .move {
+    max-width: none;
+    margin-left: 8px;
+    min-height: 36px;
+    padding: 0 8px;
+  }
 }
