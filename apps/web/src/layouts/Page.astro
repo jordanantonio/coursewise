@@ -3,6 +3,7 @@
 import "../styles/tokens.css";
 import "../styles/print.css";
 import { PlanNavLabel } from "../components/PlanNavLabel.tsx";
+import { calendarLabel } from "../lib/course-format.ts";
 import { courses, hasSyntheticCourses } from "../lib/courses.ts";
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 }
 
 const { title, current } = Astro.props;
+const calendarYear = courses[0]?.calendarYear ?? "";
 const takedownUrl =
   "https://github.com/jordanantonio/coursewise/issues/new?template=data_correction.yml";
 ---
@@ -36,14 +38,14 @@ const takedownUrl =
           <a href="/" aria-current={current === "courses" ? "page" : undefined}>Courses</a>
           <a href="/plan" aria-current={current === "plan" ? "page" : undefined}>
             {/* One flex item, so the badge stays inline-block and the current-page underline skips it. */}
-            <span><PlanNavLabel client:load calendarYear={courses[0]?.calendarYear ?? ""} /></span>
+            <span><PlanNavLabel client:load calendarYear={calendarYear} /></span>
           </a>
           <a href="/timetable" aria-current={current === "timetable" ? "page" : undefined}>
             Timetable
           </a>
         </nav>
         <span class="calendar">
-          UAlberta · <span class="calendar-year">2026–27 calendar</span>
+          UAlberta {calendarYear && <>· <span class="calendar-year">{calendarLabel(calendarYear)} calendar</span></>}
         </span>
       </header>
 

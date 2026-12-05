@@ -1,15 +1,17 @@
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import type { CourseReview } from "@coursewise/core";
 import reviewSchema from "@coursewise/core/review.schema.json" with { type: "json" };
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
 import { onRequest as pagesFunctionOnRequest } from "../../functions/api/reviews/[[route]].ts";
 import {
-  type CloudflareKvNamespace,
-  CloudflareKvRateLimiter,
-  CloudflareKvReviewStore,
+  type CloudflareD1Database,
   computeOfferingDedupeHash,
   createCloudflareReviewsHandler,
   createReviewsHandler,
+  D1RateLimiter,
+  D1ReviewStore,
   HttpVerificationMailer,
   InMemoryRateLimiter,
   InMemoryReviewStore,
@@ -74,27 +76,99 @@ function createTestHarness(
   };
 }
 
-function createFakeKv(): CloudflareKvNamespace & { dump(): string } {
-  const data = new Map<string, string>();
+function createTestDatabase() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(readFileSync(new URL("./migrations/0001_reviews.sql", import.meta.url), "utf8"));
+  function statement(
+    sql: string,
+    args: (number | string | null)[] = [],
+  ): ReturnType<CloudflareD1Database["prepare"]> {
+    const query = sqlite.prepare(sql);
+    return {
+      bind: (...values) => statement(sql, values),
+      async run() {
+        return { meta: { changes: Number(query.run(...args).changes) } };
+      },
+      async first<T>() {
+        return (query.get(...args) as T | undefined) ?? null;
+      },
+      async all<T>() {
+        return { results: query.all(...args) as T[] };
+      },
+    };
+  }
   return {
-    async get(key) {
-      return data.get(key) ?? null;
-    },
-    async put(key, value) {
-      data.set(key, value);
-    },
-    async list(options) {
-      const prefix = options?.prefix ?? "";
-      const keys = [...data.keys()]
-        .filter((name) => name.startsWith(prefix))
-        .map((name) => ({ name }));
-      return { keys, list_complete: true };
-    },
-    dump() {
-      return JSON.stringify([...data.entries()]);
-    },
+    prepare: statement,
+    dump: () =>
+      JSON.stringify(
+        ["verifications", "offering_claims", "reviews", "rate_limits"].map((table) =>
+          sqlite.prepare(`SELECT * FROM ${table}`).all(),
+        ),
+      ),
   };
 }
+
+test("independent D1 adapters serialize claims, moderation decisions and rate-limit windows", async () => {
+  const db = createTestDatabase();
+  const stores = Array.from({ length: 12 }, () => new D1ReviewStore(db));
+  const store = new D1ReviewStore(db);
+  const term = { season: "Fall", year: 2025 } as const;
+  await store.saveVerification({
+    tokenHash: "token",
+    dedupeHash: "hash",
+    courseCode: "SYN 301",
+    term,
+    createdAt: 1,
+    expiresAt: 100,
+    usedAt: null,
+  });
+  expect(
+    (await Promise.all(stores.map((s) => s.markVerificationUsed("token", 2)))).filter(Boolean),
+  ).toHaveLength(1);
+  expect(
+    (await Promise.all(stores.map((s) => s.recordDedupeHash("hash", "today")))).filter(Boolean),
+  ).toHaveLength(1);
+  const review: CourseReview = {
+    id: "r",
+    courseCode: "SYN 301",
+    instructor: "Dr. Rivera",
+    term,
+    comment: null,
+    ratings: { overall: 4, assessment: 4, clarity: 4, workload: 4 },
+    moderationStatus: "pending",
+  };
+  const record = { review, updatedAt: "before", submittedAt: "before", history: [] };
+  await store.saveReview(record);
+  const expected = { status: "pending", updatedAt: "before" } as const;
+  expect(await store.updateReview(record, { ...expected, updatedAt: "stale" })).toBe(false);
+  const decisions = await Promise.all(
+    stores.map((s, i) =>
+      s.updateReview(
+        {
+          ...record,
+          review: { ...review, moderationStatus: i % 2 ? "rejected" : "approved" },
+          updatedAt: String(i),
+        },
+        expected,
+      ),
+    ),
+  );
+  expect(decisions.filter(Boolean)).toHaveLength(1);
+  expect((await store.getReview("r"))?.updatedAt).toBe(String(decisions.indexOf(true)));
+  const limiters = stores.map(() => new D1RateLimiter(db));
+  for (const start of [0, 2000]) {
+    const results = await Promise.all(limiters.map((l) => l.consume("client", 3, 2000, start)));
+    expect(
+      results
+        .filter((r) => r.allowed)
+        .map((r) => r.remaining)
+        .sort(),
+    ).toEqual([0, 1, 2]);
+    expect(results.filter((r) => !r.allowed)).toEqual(
+      Array(9).fill({ allowed: false, remaining: 0, resetAt: start + 2000, retryAfterSeconds: 2 }),
+    );
+  }
+});
 
 describe("ADR-0007 launch gate", () => {
   test("submissions are disabled by default and fail closed without sending email", async () => {
@@ -685,7 +759,7 @@ describe("HTTP handler and Cloudflare adapter", () => {
     expect(validateAgainstJsonSchema(exported[0])).toBe(true);
   });
 
-  test("Cloudflare Pages Function fails closed with empty env and works with KV bindings", async () => {
+  test("Cloudflare Pages Function fails closed with empty env and works with D1 bindings", async () => {
     // Empty env -> fail closed
     const closedStatus = await pagesFunctionOnRequest({
       request: new Request("https://coursewise.test/api/reviews/status"),
@@ -711,8 +785,8 @@ describe("HTTP handler and Cloudflare adapter", () => {
     });
     expect(closedPost.status).toBe(403);
 
-    // Configured Cloudflare KV store + mailer adapter
-    const kv = createFakeKv();
+    // Configured Cloudflare D1 store + mailer adapter
+    const db = createTestDatabase();
     const sentPayloads: Array<{ to: string; text: string }> = [];
     const httpMailer = new HttpVerificationMailer({
       endpointUrl: "https://mailer.example.test/send",
@@ -731,11 +805,9 @@ describe("HTTP handler and Cloudflare adapter", () => {
         REVIEWS_ALLOWED_DOMAINS: "ualberta.ca",
         REVIEWS_HMAC_SECRET: TEST_SECRET,
         REVIEWS_MODERATOR_TOKEN: TEST_MOD_TOKEN,
-        REVIEWS_KV: kv,
+        REVIEWS_DB: db,
       },
       {
-        store: new CloudflareKvReviewStore(kv),
-        rateLimiter: new CloudflareKvRateLimiter(kv),
         mailer: httpMailer,
       },
     );
@@ -745,7 +817,7 @@ describe("HTTP handler and Cloudflare adapter", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: "kv.student@ualberta.ca",
+          email: "d1.student@ualberta.ca",
           courseCode: "SYN 301",
           term: { season: "Fall", year: 2025 },
         }),
@@ -753,7 +825,7 @@ describe("HTTP handler and Cloudflare adapter", () => {
     );
     expect(verifyRes.status).toBe(202);
     expect(sentPayloads).toHaveLength(1);
-    expect(kv.dump()).not.toContain("kv.student@ualberta.ca");
+    expect(db.dump()).not.toContain("d1.student@ualberta.ca");
 
     const tokenMatch = /cwv_[A-Za-z0-9_-]+/.exec(sentPayloads[0]?.text ?? "");
     expect(tokenMatch).not.toBeNull();
@@ -768,11 +840,11 @@ describe("HTTP handler and Cloudflare adapter", () => {
           instructor: "Dr. Alex Rivera",
           term: { season: "Fall", year: 2025 },
           ratings: { overall: 4, clarity: 4, workload: 3, assessment: 4 },
-          comment: "KV-backed review works cleanly.",
+          comment: "D1-backed review works cleanly.",
         }),
       }),
     );
     expect(submitRes.status).toBe(201);
-    expect(kv.dump()).not.toContain("kv.student@ualberta.ca");
+    expect(db.dump()).not.toContain("d1.student@ualberta.ca");
   });
 });

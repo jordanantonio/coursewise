@@ -315,4 +315,63 @@ describe("evaluateProgram", () => {
     expect(result.unknownCourses).toEqual(["OLD 999"]);
     expect(result.state).toBe("manual");
   });
+
+  test("evaluates each group independently even when group IDs collide", () => {
+    const exclusiveProg: Program = {
+      id: "example/dup-ids-exclusive",
+      title: "Duplicate Group IDs (Exclusive)",
+      calendarYear: "2026-27",
+      officialUrl: "https://calendar.example.edu/2026-27/programs/dup-exclusive",
+      wording: "Duplicate IDs",
+      allocation: "exclusive",
+      groups: [
+        { kind: "all", id: "core", label: "Missing Core", courses: ["SYN 201"] },
+        { kind: "all", id: "core", label: "Satisfied Core", courses: ["SYN 101"] },
+        {
+          kind: "units",
+          id: "electives",
+          label: "Missing Units",
+          minUnits: 6,
+          from: { courses: ["SYN 301", "SYN 302"] },
+        },
+        {
+          kind: "units",
+          id: "electives",
+          label: "Satisfied Units",
+          minUnits: 3,
+          from: { courses: ["SYN 210"] },
+        },
+      ],
+    };
+
+    const exclusiveResult = evaluateProgram(
+      exclusiveProg,
+      makePlan(["SYN 101", "SYN 210"]),
+      catalogue,
+    );
+    expect(exclusiveResult.state).toBe("notMet");
+    expect(exclusiveResult.groups.map((g) => ({ label: g.label, state: g.state }))).toEqual([
+      { label: "Missing Core", state: "notMet" },
+      { label: "Satisfied Core", state: "met" },
+      { label: "Missing Units", state: "notMet" },
+      { label: "Satisfied Units", state: "met" },
+    ]);
+    expect(exclusiveResult.groups[0]?.missingCourses).toEqual(["SYN 201"]);
+    expect(exclusiveResult.groups[2]?.unitsEarned).toBe(0);
+    expect(exclusiveResult.groups[3]?.unitsEarned).toBe(3);
+
+    const sharedProg: Program = {
+      ...exclusiveProg,
+      id: "example/dup-ids-shared",
+      allocation: "shared",
+    };
+    const sharedResult = evaluateProgram(sharedProg, makePlan(["SYN 101", "SYN 210"]), catalogue);
+    expect(sharedResult.state).toBe("notMet");
+    expect(sharedResult.groups.map((g) => ({ label: g.label, state: g.state }))).toEqual([
+      { label: "Missing Core", state: "notMet" },
+      { label: "Satisfied Core", state: "met" },
+      { label: "Missing Units", state: "notMet" },
+      { label: "Satisfied Units", state: "met" },
+    ]);
+  });
 });

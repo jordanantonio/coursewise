@@ -31,7 +31,7 @@ describe("DegreeProgress", () => {
       />,
     );
 
-    expect(html).toContain("Degree progress");
+    expect(html).toContain('<h2 id="degree-heading" tabindex="-1">Degree progress</h2>');
     expect(html).toContain("No program selected");
     expect(html).toContain("BSc in Synthesis");
     expect(html).not.toContain("Official 2026–27 calendar");
