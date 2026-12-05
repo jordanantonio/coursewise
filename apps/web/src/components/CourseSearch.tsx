@@ -455,11 +455,6 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
               ))}
             </fieldset>
           </div>
-          {storageError && (
-            <p role="alert" className={styles.error}>
-              {storageError}
-            </p>
-          )}
           {shown.length > 0 ? (
             <ul ref={resultsRef} className={styles.rows}>
               {shown.map((course) => (
@@ -506,6 +501,11 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
       <div className="visually-hidden" role="status" aria-atomic="true">
         {announcement}
       </div>
+      {storageError && (
+        <p role="alert" className={styles.error}>
+          {storageError}
+        </p>
+      )}
       {results}
     </>
   );
