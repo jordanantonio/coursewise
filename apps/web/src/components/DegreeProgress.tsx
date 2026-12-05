@@ -10,7 +10,7 @@ import {
   removePlanProgram,
   setPlanProgram,
 } from "@coursewise/core";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { calendarLabel, courseSlug } from "../lib/course-format.ts";
 import styles from "./DegreeProgress.module.css";
 import { icons } from "./RequirementLines.tsx";
@@ -46,6 +46,8 @@ const visuallyHidden = {
 } as const;
 
 const domId = (id: string) => id.replace(/[^a-z0-9]+/gi, "-");
+
+const useIsomorphicLayoutEffect = typeof document !== "undefined" ? useLayoutEffect : useEffect;
 
 /**
  * Advisory degree-progress section on My Plan.
@@ -88,6 +90,13 @@ export function DegreeProgress({
   const addable = [...uniquePrograms.values()].filter((p) => !chosen.has(p.id));
   const [toAdd, setToAdd] = useState("");
   const addId = addable.some((p) => p.id === toAdd) ? toAdd : (addable[0]?.id ?? "");
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Removing an additional program unmounts its section and Remove button: move focus to the
+  // section heading after commit (before paint) so keyboard focus doesn't fall back to body.
+  const [refocusHeading, setRefocusHeading] = useState(0);
+  useIsomorphicLayoutEffect(() => {
+    if (refocusHeading > 0) headingRef.current?.focus();
+  }, [refocusHeading]);
 
   const handleProgramChange = (id: string) => {
     if (!id) {
@@ -124,7 +133,9 @@ export function DegreeProgress({
   return (
     <section className={styles.tile} aria-labelledby="degree-heading">
       <div className={styles.head}>
-        <h2 id="degree-heading">Degree progress</h2>
+        <h2 id="degree-heading" ref={headingRef} tabIndex={-1}>
+          Degree progress
+        </h2>
         <div className={styles.controls}>
           <label className={styles.field} htmlFor="program-select">
             <span className={styles.fieldLabel}>Program</span>
@@ -190,7 +201,10 @@ export function DegreeProgress({
                   type="button"
                   className={styles.button}
                   aria-label={`Remove ${title}`}
-                  onClick={() => onChange(removePlanProgram(plan, program.id), `Removed ${title}`)}
+                  onClick={() => {
+                    onChange(removePlanProgram(plan, program.id), `Removed ${title}`);
+                    setRefocusHeading((n) => n + 1);
+                  }}
                 >
                   Remove
                 </button>

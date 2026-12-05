@@ -102,6 +102,7 @@ export type {
 export {
   availableTerms,
   type ComponentSlot,
+  type ConflictInterval,
   findConflicts,
   formatMeeting,
   formatSectionMeetings,

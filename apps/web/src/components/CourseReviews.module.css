@@ -142,7 +142,7 @@
 }
 .dimRow {
   display: grid;
-  grid-template-columns: minmax(92px, auto) 1fr auto;
+  grid-template-columns: minmax(92px, auto) 1fr;
   align-items: center;
   gap: 8px 12px;
 }
@@ -153,6 +153,11 @@
 }
 .dimRow dd {
   margin: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
   font-size: 14px;
   font-weight: 600;
   color: var(--cw-ink);
@@ -261,7 +266,7 @@
     width: 100%;
   }
   .dimRow {
-    grid-template-columns: 84px 1fr auto;
+    grid-template-columns: 84px 1fr;
   }
   .commentCard,
   .policyBox {

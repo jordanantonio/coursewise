@@ -42,10 +42,18 @@ export async function fetchDataBundle({
   fetch,
   outFile,
 }: Options): Promise<"real" | "synthetic"> {
+  function fallBackToSynthetic(reason: string): "synthetic" {
+    rmSync(outFile, { force: true });
+    for (const [filename] of optionalBundles) {
+      rmSync(join(dirname(outFile), filename), { force: true });
+    }
+    console.warn(`Data bundle: ${reason}, building with synthetic data.`);
+    return "synthetic";
+  }
+
   const { R2_ACCOUNT_ID, R2_BUCKET, R2_READ_TOKEN } = env;
   if (!R2_ACCOUNT_ID || !R2_BUCKET || !R2_READ_TOKEN) {
-    console.warn("Data bundle: R2 settings not set, building with synthetic data.");
-    return "synthetic";
+    return fallBackToSynthetic("R2 settings not set");
   }
   // Cloudflare REST API (what `wrangler r2 object get` uses), so no S3 signing or SDK is needed.
   const baseUrl = `https://api.cloudflare.com/client/v4/accounts/${R2_ACCOUNT_ID}/r2/buckets/${R2_BUCKET}/objects/`;
@@ -77,8 +85,7 @@ export async function fetchDataBundle({
     }
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown error";
-    console.warn(`Data bundle: ${reason}, building with synthetic data.`);
-    return "synthetic";
+    return fallBackToSynthetic(reason);
   }
   writeFileSync(outFile, JSON.stringify(publicCourses));
   console.warn(`Data bundle: ${publicCourses.length} courses downloaded.`);

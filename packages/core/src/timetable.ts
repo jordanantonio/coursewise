@@ -10,12 +10,19 @@ const componentOrder: Record<SectionComponent, number> = {
   TUT: 3,
 };
 
+export interface ConflictInterval {
+  days: Weekday[];
+  startMinutes: number;
+  endMinutes: number;
+}
+
 export interface ScheduleConflict {
   first: Section;
   second: Section;
   days: Weekday[];
   startMinutes: number;
   endMinutes: number;
+  intervals: ConflictInterval[];
   detail: string;
 }
 
@@ -98,24 +105,66 @@ export function meetingsOverlap(a: Meeting, b: Meeting): Weekday[] {
 /** Returns the overlap between two sections, or null when they do not conflict. */
 export function sectionsConflict(a: Section, b: Section): ScheduleConflict | null {
   if (a.id === b.id || a.meetings.length === 0 || b.meetings.length === 0) return null;
-  const overlapDays = new Set<Weekday>();
-  let overlapStart = Number.POSITIVE_INFINITY;
-  let overlapEnd = Number.NEGATIVE_INFINITY;
+  const rawByDay = new Map<Weekday, { startMinutes: number; endMinutes: number }[]>();
 
   for (const ma of a.meetings) {
     for (const mb of b.meetings) {
-      const days = meetingsOverlap(ma, mb);
-      if (days.length === 0) continue;
-      for (const d of days) overlapDays.add(d);
-      overlapStart = Math.min(overlapStart, Math.max(ma.startMinutes, mb.startMinutes));
-      overlapEnd = Math.max(overlapEnd, Math.min(ma.endMinutes, mb.endMinutes));
+      const sharedDays = meetingsOverlap(ma, mb);
+      if (sharedDays.length === 0) continue;
+      const startMinutes = Math.max(ma.startMinutes, mb.startMinutes);
+      const endMinutes = Math.min(ma.endMinutes, mb.endMinutes);
+      for (const day of sharedDays) {
+        const list = rawByDay.get(day) ?? [];
+        list.push({ startMinutes, endMinutes });
+        rawByDay.set(day, list);
+      }
     }
   }
 
-  if (overlapDays.size === 0) return null;
-  const days = weekdays.filter((d) => overlapDays.has(d));
-  const detail = `${sectionLabel(a)} and ${sectionLabel(b)} overlap on ${days.join(", ")} (${formatTime(overlapStart)}–${formatTime(overlapEnd)}).`;
-  return { first: a, second: b, days, startMinutes: overlapStart, endMinutes: overlapEnd, detail };
+  if (rawByDay.size === 0) return null;
+
+  const grouped = new Map<string, ConflictInterval>();
+  for (const day of weekdays) {
+    const raw = rawByDay.get(day);
+    if (!raw) continue;
+    const sorted = raw.toSorted(
+      (x, y) => x.startMinutes - y.startMinutes || x.endMinutes - y.endMinutes,
+    );
+    const merged: { startMinutes: number; endMinutes: number }[] = [];
+    for (const iv of sorted) {
+      const last = merged[merged.length - 1];
+      if (last && iv.startMinutes <= last.endMinutes) {
+        last.endMinutes = Math.max(last.endMinutes, iv.endMinutes);
+      } else {
+        merged.push({ startMinutes: iv.startMinutes, endMinutes: iv.endMinutes });
+      }
+    }
+    for (const iv of merged) {
+      const key = `${iv.startMinutes}:${iv.endMinutes}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.days.push(day);
+      } else {
+        grouped.set(key, {
+          days: [day],
+          startMinutes: iv.startMinutes,
+          endMinutes: iv.endMinutes,
+        });
+      }
+    }
+  }
+
+  const intervals = [...grouped.values()];
+  const days = weekdays.filter((d) => rawByDay.has(d));
+  const startMinutes = Math.min(...intervals.map((iv) => iv.startMinutes));
+  const endMinutes = Math.max(...intervals.map((iv) => iv.endMinutes));
+  const overlapText = intervals
+    .map(
+      (iv) => `${iv.days.join(", ")} (${formatTime(iv.startMinutes)}–${formatTime(iv.endMinutes)})`,
+    )
+    .join(", ");
+  const detail = `${sectionLabel(a)} and ${sectionLabel(b)} overlap on ${overlapText}.`;
+  return { first: a, second: b, days, startMinutes, endMinutes, intervals, detail };
 }
 
 /** Finds every conflicting pair among a list of sections. */
