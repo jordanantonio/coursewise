@@ -6,6 +6,7 @@ import {
   checkCourse,
   emptyPlan,
   isPlan,
+  migratePlan,
   moveCourse,
   moveTargets,
   type Plan,
@@ -14,6 +15,7 @@ import {
   type ResultState,
   readPlanFile,
   removeCourse,
+  setPlanProgram,
   setTermStatus,
   summarize,
   termOf,
@@ -23,7 +25,7 @@ import {
 const course = (code: string, rule: Course["rule"], wording: string | null = "…") =>
   ({ code, rule, prerequisiteWording: rule === null ? wording : "…" }) as Course;
 
-const plan = (...terms: Plan["terms"]): Plan => ({ version: 1, calendarYear: "2026-27", terms });
+const plan = (...terms: Plan["terms"]): Plan => ({ version: 2, calendarYear: "2026-27", terms });
 
 const fall26 = { season: "Fall", year: 2026 } as const;
 const winter27 = { season: "Winter", year: 2027 } as const;
@@ -536,14 +538,40 @@ describe("isPlan", () => {
     terms: [{ term: fall26, status: "planned", courses: [], ...t }],
   });
 
-  test("accepts a saved plan", () => {
+  test("accepts a saved plan with or without a program", () => {
     expect(isPlan(plan({ term: fall26, status: "planned", courses: ["SYN 101"] }))).toBe(true);
+    expect(
+      isPlan(
+        setPlanProgram(plan({ term: fall26, status: "planned", courses: ["SYN 101"] }), {
+          id: "example/bsc-synthesis",
+          entryYear: "2026-27",
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  test("setPlanProgram updates and clears the selected program", () => {
+    const p = plan({ term: fall26, status: "planned", courses: ["SYN 101"] });
+    const withProgram = setPlanProgram(p, {
+      id: "example/bsc-synthesis",
+      entryYear: "2025-26",
+    });
+    expect(withProgram.program).toEqual({
+      id: "example/bsc-synthesis",
+      entryYear: "2025-26",
+    });
+    expect(setPlanProgram(withProgram, undefined)).toEqual(p);
   });
 
   test.each([
     ["nothing", null],
-    ["another version", { version: 2, calendarYear: "2026-27", terms: [] }],
-    ["a bad calendar year", { version: 1, calendarYear: "next year", terms: [] }],
+    ["another version", { version: 3, calendarYear: "2026-27", terms: [] }],
+    ["a bad calendar year", { version: 2, calendarYear: "next year", terms: [] }],
+    ["a bad program id", { ...plan(), program: { id: "", entryYear: "2026-27" } }],
+    [
+      "a bad program entry year",
+      { ...plan(), program: { id: "example/bsc-synthesis", entryYear: "2026" } },
+    ],
     ["a term without courses", term({ courses: undefined })],
     ["an unknown season", term({ term: { season: "Autumn", year: 2026 } })],
     ["a year that isn't a number", term({ term: { season: "Fall", year: "2026" } })],
@@ -560,14 +588,25 @@ describe("plan files", () => {
     { term: fall26, status: "planned", courses: ["SYN 101", "SYN 201"] },
   );
 
-  test("an exported plan reads back exactly", () => {
+  test("an exported plan reads back exactly, including a selected program", () => {
     expect(readPlanFile(planFile(saved), "2026-27")).toEqual({ plan: saved });
+    const withProgram = setPlanProgram(saved, {
+      id: "example/bsc-synthesis",
+      entryYear: "2025-26",
+    });
+    expect(readPlanFile(planFile(withProgram), "2026-27")).toEqual({ plan: withProgram });
   });
 
-  test("a file from before plans had a version migrates to version 1", () => {
+  test("a v0 file from before plans had a version migrates to version 2", () => {
     // Synthetic fixture: the same plan as `saved`, written before the `version` field existed.
     const v0 = readFileSync(new URL("fixtures/plan-v0.json", import.meta.url), "utf8");
     expect(readPlanFile(v0, "2026-27")).toEqual({ plan: saved });
+  });
+
+  test("a v1 file from before program selection migrates to version 2", () => {
+    const v1 = readFileSync(new URL("fixtures/plan-v1.json", import.meta.url), "utf8");
+    expect(readPlanFile(v1, "2026-27")).toEqual({ plan: saved });
+    expect(migratePlan(JSON.parse(v1))).toEqual(saved);
   });
 
   const unchanged = "Nothing was imported, and your plan hasn't changed.";
@@ -589,7 +628,7 @@ describe("plan files", () => {
     ["an empty term", planFile(plan({ ...twice, courses: [] })), notAPlan],
     [
       "a newer version",
-      planFile({ ...saved, version: 2 } as unknown as Plan),
+      planFile({ ...saved, version: 3 } as unknown as Plan),
       `This plan was saved by a newer version of Coursewise. ${unchanged}`,
     ],
     [

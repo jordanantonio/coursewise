@@ -10,7 +10,7 @@
       "**",
       "!apps/web/src/icons",
       "!apps/web/src/styles/tokens.*",
-      "!packages/core/src/course.generated.ts"
+      "!packages/core/src/*.generated.ts"
     ]
   },
   "formatter": {

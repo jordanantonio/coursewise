@@ -79,8 +79,14 @@
   gap: var(--cw-page-pad);
   align-items: flex-start;
 }
-.main {
+.stack {
   flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cw-page-pad);
+}
+.main {
   min-width: 0;
   padding: 24px 32px 12px;
 }
@@ -256,9 +262,13 @@ button.add {
     font-size: 26px;
     line-height: 1.15;
   }
+  .stack,
   .main,
   .side {
     flex-basis: 100%;
+  }
+  .main,
+  .side {
     padding: 20px 16px 16px;
   }
   .side {

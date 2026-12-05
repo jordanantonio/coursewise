@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Program",
+  "description": "One academic program in one calendar year. Generated types come from here: edit this file, then run `pnpm gen:types`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "calendarYear", "officialUrl", "wording", "allocation", "groups"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable identifier across calendar years, e.g. \"example/bsc-synthesis\"."
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "calendarYear": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}$",
+      "description": "Calendar year this program record applies to, e.g. \"2026-27\"."
+    },
+    "officialUrl": { "type": "string", "pattern": "^https://" },
+    "wording": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short summary or heading from the official calendar."
+    },
+    "totalUnits": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Optional overall credit target for the program."
+    },
+    "allocation": {
+      "enum": ["exclusive", "shared"],
+      "description": "\"exclusive\" lets each course fill at most one requirement group; \"shared\" allows double counting."
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/RequirementGroup" }
+    }
+  },
+  "$defs": {
+    "CourseSelector": {
+      "title": "CourseSelector",
+      "description": "Matches courses by explicit list, subject, and/or numeric course level.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "courses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "subjects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "minLevel": { "type": "integer", "minimum": 0 },
+        "maxLevel": { "type": "integer", "minimum": 0 },
+        "excludeCourses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "RequirementGroup": {
+      "title": "RequirementGroup",
+      "description": "One requirement group in a program.",
+      "oneOf": [
+        {
+          "title": "AllCoursesGroup",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "label", "courses"],
+          "properties": {
+            "kind": { "const": "all" },
+            "id": { "type": "string", "minLength": 1 },
+            "label": { "type": "string", "minLength": 1 },
+            "courses": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "title": "UnitsGroup",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "label", "minUnits", "from"],
+          "properties": {
+            "kind": { "const": "units" },
+            "id": { "type": "string", "minLength": 1 },
+            "label": { "type": "string", "minLength": 1 },
+            "minUnits": { "type": "number", "exclusiveMinimum": 0 },
+            "from": { "$ref": "#/$defs/CourseSelector" }
+          }
+        },
+        {
+          "title": "CapGroup",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "label", "maxUnits", "from"],
+          "properties": {
+            "kind": { "const": "cap" },
+            "id": { "type": "string", "minLength": 1 },
+            "label": { "type": "string", "minLength": 1 },
+            "maxUnits": { "type": "number", "minimum": 0 },
+            "from": { "$ref": "#/$defs/CourseSelector" }
+          }
+        },
+        {
+          "title": "ManualGroup",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "label", "text"],
+          "properties": {
+            "kind": { "const": "manual" },
+            "id": { "type": "string", "minLength": 1 },
+            "label": { "type": "string", "minLength": 1 },
+            "text": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}
