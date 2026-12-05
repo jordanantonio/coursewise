@@ -74,7 +74,16 @@ test("an exact code match is selected", async ({ page }) => {
 });
 
 test("no matches says so and offers ways forward", async ({ page }) => {
-  await search(page, "SYN 3O1");
+  const status = page.getByRole("status");
+  await expect(status).toBeEmpty();
+  await expect(status).toHaveAttribute("aria-atomic", "true");
+  const originalStatus = await status.elementHandle();
+  const input = page.getByRole("searchbox", { name: "Search courses" });
+  await input.fill("SYN 3O1");
+  await input.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(status).toHaveText("No courses match “SYN 3O1”");
+  expect(await originalStatus?.evaluate((node) => node.isConnected)).toBe(true);
   await expect(page.getByRole("heading", { name: "No courses match “SYN 3O1”" })).toBeVisible();
   const hints = page.getByRole("region", { name: /^No courses match/ }).getByRole("listitem");
   await expect(hints).toHaveText([
@@ -82,6 +91,8 @@ test("no matches says so and offers ways forward", async ({ page }) => {
     "The course may not be in this calendar year.",
   ]);
   await expect(panel(page)).toHaveCount(0);
+  await search(page, "theory");
+  await expect(status).toHaveText("1 course matches “theory”");
 });
 
 test("filters narrow the list and Show all resets them", async ({ page }) => {
@@ -90,6 +101,7 @@ test("filters narrow the list and Show all resets them", async ({ page }) => {
   await expect(pill("All")).toHaveAttribute("aria-pressed", "true");
 
   await pill("Fall").click();
+  await expect(page.getByRole("status")).toHaveText("8 courses");
   await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
   await expect(pill("All")).toHaveAttribute("aria-pressed", "false");
   await expect(rowCodes(page)).toHaveText([
