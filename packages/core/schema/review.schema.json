@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CourseReview",
+  "description": "One anonymous, verified student review tied to a course, instructor, and term. Generated types come from here: edit this file, then run `pnpm gen:types`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "courseCode", "instructor", "term", "ratings", "comment", "moderationStatus"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque unique identifier for this review, never derived from student identity."
+    },
+    "courseCode": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Course code this review applies to, e.g. \"SYN 301\"."
+    },
+    "instructor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Instructor name for the offering being reviewed."
+    },
+    "term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["season", "year"],
+      "properties": {
+        "season": { "$ref": "#/$defs/ReviewTermSeason" },
+        "year": { "type": "integer", "minimum": 1900 }
+      }
+    },
+    "ratings": { "$ref": "#/$defs/ReviewRatings" },
+    "comment": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Optional written comment. Shown publicly only when moderationStatus is \"approved\"."
+    },
+    "moderationStatus": { "$ref": "#/$defs/ModerationStatus" }
+  },
+  "$defs": {
+    "ReviewTermSeason": {
+      "title": "ReviewTermSeason",
+      "enum": ["Fall", "Winter", "Spring", "Summer"]
+    },
+    "ModerationStatus": {
+      "title": "ModerationStatus",
+      "enum": ["pending", "approved", "rejected"]
+    },
+    "RatingScore": {
+      "title": "RatingScore",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "ReviewRatings": {
+      "title": "ReviewRatings",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overall", "clarity", "workload", "assessment"],
+      "properties": {
+        "overall": { "$ref": "#/$defs/RatingScore" },
+        "clarity": { "$ref": "#/$defs/RatingScore" },
+        "workload": { "$ref": "#/$defs/RatingScore" },
+        "assessment": { "$ref": "#/$defs/RatingScore" }
+      }
+    }
+  }
+}

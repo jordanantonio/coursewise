@@ -25,11 +25,18 @@ SECTIONS = json.loads(
 )
 section_validator = Draft202012Validator(SECTION_SCHEMA)
 
+REVIEW_SCHEMA = json.loads(
+    (ROOT / "packages/core/schema/review.schema.json").read_text()
+)
+REVIEWS = json.loads((ROOT / "integrations/ualberta/fixtures/reviews.json").read_text())
+review_validator = Draft202012Validator(REVIEW_SCHEMA)
+
 
 def test_schema_is_valid():
     Draft202012Validator.check_schema(SCHEMA)
     Draft202012Validator.check_schema(PROGRAM_SCHEMA)
     Draft202012Validator.check_schema(SECTION_SCHEMA)
+    Draft202012Validator.check_schema(REVIEW_SCHEMA)
 
 
 @pytest.mark.parametrize("course", COURSES, ids=lambda c: c["code"])
@@ -62,3 +69,15 @@ def test_fixture_matches_section_schema(section):
 def test_section_schema_rejects_unknown_component():
     section = {**SECTIONS[0], "component": "WORKSHOP"}
     assert not section_validator.is_valid(section)
+
+
+@pytest.mark.parametrize("review", REVIEWS, ids=lambda r: r["id"])
+def test_fixture_matches_review_schema(review):
+    review_validator.validate(review)
+
+
+def test_review_schema_rejects_pii_and_bad_scores():
+    with_pii = {**REVIEWS[0], "reviewerEmail": "student@example.edu"}
+    assert not review_validator.is_valid(with_pii)
+    bad_score = {**REVIEWS[0], "ratings": {**REVIEWS[0]["ratings"], "clarity": 0}}
+    assert not review_validator.is_valid(bad_score)

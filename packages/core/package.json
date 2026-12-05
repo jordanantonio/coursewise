@@ -6,11 +6,12 @@
     ".": "./src/index.ts",
     "./course.schema.json": "./schema/course.schema.json",
     "./program.schema.json": "./schema/program.schema.json",
+    "./review.schema.json": "./schema/review.schema.json",
     "./section.schema.json": "./schema/section.schema.json"
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "gen:types": "json2ts -i schema/course.schema.json -o src/course.generated.ts && json2ts -i schema/program.schema.json -o src/program.generated.ts && json2ts -i schema/section.schema.json -o src/section.generated.ts"
+    "gen:types": "json2ts -i schema/course.schema.json -o src/course.generated.ts && json2ts -i schema/program.schema.json -o src/program.generated.ts && json2ts -i schema/section.schema.json -o src/section.generated.ts && json2ts -i schema/review.schema.json -o src/review.generated.ts"
   },
   "devDependencies": {
     "json-schema-to-typescript": "^16.0.0"

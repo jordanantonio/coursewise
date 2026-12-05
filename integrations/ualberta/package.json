@@ -9,6 +9,7 @@
   "exports": {
     "./fixtures/courses.json": "./fixtures/courses.json",
     "./fixtures/programs.json": "./fixtures/programs.json",
+    "./fixtures/reviews.json": "./fixtures/reviews.json",
     "./fixtures/sections.json": "./fixtures/sections.json"
   }
 }
