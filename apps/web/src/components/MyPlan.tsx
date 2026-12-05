@@ -14,7 +14,7 @@ import {
   termOrder,
   termOrderFix,
 } from "@coursewise/core";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { courseSlug } from "../lib/courses.ts";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./MyPlan.module.css";
@@ -44,41 +44,51 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
   const [plan, save] = usePlan(calendarYear);
   const [importError, setImportError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
-  const issuesHeading = useRef<HTMLHeadingElement>(null);
   const byCode = new Map(courses.map((c) => [c.code, c]));
-  // A moved row re-renders under its new term: put focus back on its control once it has.
-  // A new object each edit, so the same control is refocused again.
+  // A moved row re-renders under its new term: put focus back on its control once it has
+  // (before paint, so what's read on focus is the new state). A new object each edit, so the
+  // same control is refocused again.
   const [refocus, setRefocus] = useState<{ id: string } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refocus) document.getElementById(refocus.id)?.focus();
   }, [refocus]);
-  // Read out by the summary's live region, so each edit is announced once with its result.
-  const [announcement, setAnnouncement] = useState("");
-  const edit = (next: Plan, id: string, message: string) => {
+
+  const plannedIn = (p: Plan) =>
+    p.terms.filter((t) => t.status === "planned").flatMap((t) => t.courses);
+  const issuesIn = (p: Plan) =>
+    plannedIn(p)
+      .flatMap((code) => {
+        const course = byCode.get(code);
+        if (!course) return [];
+        const results = checkCourse(course, p);
+        const state = summarize(results);
+        if (state !== "notMet" && state !== "manual") return [];
+        const detail = results.filter((r) => r.state === state).map((r) => r.detail);
+        return [{ course, state, detail: detail.join(" "), fix: termOrderFix(p, course) }];
+      })
+      .toSorted((a, b) => (a.state === b.state ? 0 : a.state === "notMet" ? -1 : 1));
+  const summaryOf = (p: Plan) => {
+    if (p.terms.length === 0) return "No courses in your plan yet.";
+    const found = issuesIn(p);
+    const count = (state: string) => found.filter((i) => i.state === state).length;
+    return planSummary(plannedIn(p).length, count("notMet"), count("manual"));
+  };
+  const issues = plan ? issuesIn(plan) : [];
+
+  // Set only by the student's own actions, so nothing is read on load. `n` re-keys the text so
+  // an identical message is a new node and is read again.
+  const [announcement, setAnnouncement] = useState({ text: "", n: 0 });
+  const announce = (text: string) => setAnnouncement(({ n }) => ({ text, n: n + 1 }));
+  // Another tab changed the plan: drop the message, it no longer describes this plan.
+  useEffect(() => {
+    const clear = () => setAnnouncement(({ n }) => ({ text: "", n }));
+    addEventListener("storage", clear);
+    return () => removeEventListener("storage", clear);
+  }, []);
+  const edit = (next: Plan, id: string, action: string) => {
     save(next);
     setRefocus({ id });
-    setAnnouncement(message);
-  };
-
-  const planned = plan?.terms.filter((t) => t.status === "planned").flatMap((t) => t.courses) ?? [];
-  const issues = planned
-    .flatMap((code) => {
-      const course = byCode.get(code);
-      if (!plan || !course) return [];
-      const results = checkCourse(course, plan);
-      const state = summarize(results);
-      if (state !== "notMet" && state !== "manual") return [];
-      const detail = results.filter((r) => r.state === state).map((r) => r.detail);
-      return [{ course, state, detail: detail.join(" "), fix: termOrderFix(plan, course) }];
-    })
-    .toSorted((a, b) => (a.state === b.state ? 0 : a.state === "notMet" ? -1 : 1));
-  const count = (state: string) => issues.filter((i) => i.state === state).length;
-
-  const applyFix = (fixed: Plan, message: string) => {
-    save(fixed);
-    setAnnouncement(message);
-    // The button goes away with the issue: keep focus in the list instead of losing it.
-    issuesHeading.current?.focus();
+    announce(`${action}. ${summaryOf(next)}`);
   };
 
   const exportPlan = () => {
@@ -99,6 +109,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
     if ("error" in result) return setImportError(result.error);
     setImportError("");
     save(result.plan);
+    announce(`Plan imported. ${summaryOf(result.plan)}`);
   };
 
   const empty = plan !== null && plan.terms.length === 0;
@@ -108,13 +119,9 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
       <section className={`${styles.tile} ${styles.titleTile}`}>
         <div className={styles.titleText}>
           <h1>My plan</h1>
-          <p aria-live="polite">
-            {announcement && <span style={visuallyHidden}>{announcement}. </span>}
-            {plan &&
-              (empty
-                ? "No courses in your plan yet."
-                : planSummary(planned.length, count("notMet"), count("manual")))}{" "}
-            Saved in this browser only.
+          <p>{plan && summaryOf(plan)} Saved in this browser only.</p>
+          <p role="status" aria-atomic="true" style={visuallyHidden}>
+            {announcement.text && <span key={announcement.n}>{announcement.text}</span>}
           </p>
           {importError && (
             <p role="alert" className={styles.error}>
@@ -160,7 +167,7 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
       {plan && !empty && (
         <div className={styles.body}>
           <section className={`${styles.tile} ${styles.main}`} aria-labelledby="issues-heading">
-            <h2 id="issues-heading" ref={issuesHeading} tabIndex={-1}>
+            <h2 id="issues-heading" tabIndex={-1}>
               Needs a look <span className={styles.count}>{issues.length}</span>
             </h2>
             {issues.length === 0 ? (
@@ -188,8 +195,13 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                           type="button"
                           className={styles.primary}
                           aria-label={`Move to ${termLabel(fixTerm)}: ${course.code}`}
+                          // The button goes away with the issue: keep focus in the list instead.
                           onClick={() =>
-                            applyFix(fix, `${course.code} moved to ${termLabel(fixTerm)}`)
+                            edit(
+                              fix,
+                              "issues-heading",
+                              `${course.code} moved to ${termLabel(fixTerm)}`,
+                            )
                           }
                         >
                           Move to {termLabel(fixTerm)}

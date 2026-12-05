@@ -27,7 +27,9 @@ async function noAxeViolations(page: Page) {
 
 const needsALook = (page: Page) => page.getByRole("region", { name: /^Needs a look/ });
 const byTerm = (page: Page) => page.getByRole("complementary", { name: "By term" });
-const liveRegion = (page: Page) => page.locator("p[aria-live=polite]");
+const status = (page: Page) => page.getByRole("status");
+// The summary on the page, not its copy in an announcement.
+const shown = (page: Page, text: string) => page.locator("p:not([role=status])").getByText(text);
 
 test("a Not met course moves to the next term it's offered and the issue clears", async ({
   page,
@@ -35,9 +37,11 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   await openPlan(page, plan);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("My plan");
   await expect(
-    page.getByText("4 courses planned. 1 isn't met yet and 1 needs a manual check."),
+    shown(page, "4 courses planned. 1 isn't met yet and 1 needs a manual check."),
   ).toBeVisible();
   await expect(page.getByText("Saved in this browser only.")).toBeVisible();
+  // Nothing is announced until the student does something.
+  await expect(status(page)).toBeEmpty();
   await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export plan" })).toBeVisible();
 
@@ -55,18 +59,23 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   const move = page.getByRole("button", { name: "Move to Fall 2027: SYN 201" });
   await move.focus();
   await page.keyboard.press("Enter");
-  await expect(liveRegion(page)).toContainText("SYN 201 moved to Fall 2027.");
-  await expect(page.getByText("4 courses planned. 1 needs a manual check.")).toBeVisible();
+  await expect(status(page)).toHaveText(
+    "SYN 201 moved to Fall 2027. 4 courses planned. 1 needs a manual check.",
+  );
+  await expect(shown(page, "4 courses planned. 1 needs a manual check.")).toBeVisible();
   await expect(issues).toHaveCount(1);
   await expect(issues.first()).toContainText("SYN 399");
-  await expect(needsALook(page).getByRole("heading")).toBeFocused();
+  // Focused after the update, so the new count is what's read.
+  const heading = needsALook(page).getByRole("heading");
+  await expect(heading).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Needs a look 1");
   await expect(byTerm(page).getByRole("heading", { name: /Fall 2027/ })).toBeVisible();
   await expect(byTerm(page).getByRole("img", { name: "Not met" })).toHaveCount(0);
   await noAxeViolations(page);
 
   // Saved: still fixed after a reload.
   await page.reload();
-  await expect(page.getByText("4 courses planned. 1 needs a manual check.")).toBeVisible();
+  await expect(shown(page, "4 courses planned. 1 needs a manual check.")).toBeVisible();
 });
 
 test("a Check yourself course links to its rule", async ({ page }) => {
@@ -98,7 +107,7 @@ test("nothing needs a look, and an empty plan", async ({ page }) => {
     ...plan,
     terms: [{ term: { season: "Fall", year: 2026 }, status: "planned", courses: ["SYN 101"] }],
   });
-  await expect(page.getByText("1 course planned.")).toBeVisible();
+  await expect(shown(page, "1 course planned.")).toBeVisible();
   await expect(needsALook(page)).toContainText("Nothing needs a look right now.");
 
   await openPlan(page, { ...plan, terms: [] });
@@ -129,7 +138,8 @@ test("an exported plan imports back exactly in another browser", async ({ page, 
   const other = await (await browser.newContext()).newPage();
   await openPlan(other, { ...plan, terms: [] });
   await importFile(other, file);
-  await expect(other.getByText(summary)).toBeVisible();
+  await expect(shown(other, summary)).toBeVisible();
+  await expect(other.getByRole("status")).toHaveText(`Plan imported. ${summary}`);
   expect(JSON.parse((await saved(other)) ?? "")).toEqual(plan);
   await noAxeViolations(other);
   await other.context().close();
@@ -139,7 +149,7 @@ test("a plan file from an older version is migrated on import", async ({ page })
   await openPlan(page, { ...plan, terms: [] });
   const v0 = new URL("../../../packages/core/fixtures/plan-v0.json", import.meta.url);
   await importFile(page, fileURLToPath(v0));
-  await expect(page.getByText("2 courses planned. 1 isn't met yet.")).toBeVisible();
+  await expect(shown(page, "2 courses planned. 1 isn't met yet.")).toBeVisible();
   expect(JSON.parse((await saved(page)) ?? "")).toMatchObject({ version: 1 });
 });
 
@@ -150,7 +160,7 @@ test("a broken file shows an error and leaves the plan as it was", async ({ page
   await expect(page.getByRole("alert")).toHaveText(
     "This file isn't a Coursewise plan, or it's damaged. Nothing was imported, and your plan hasn't changed.",
   );
-  await expect(page.getByText(summary)).toBeVisible();
+  await expect(shown(page, summary)).toBeVisible();
   expect(await saved(page)).toBe(before);
   await noAxeViolations(page);
 });
@@ -164,20 +174,31 @@ test("by keyboard, a course moves to another term and a term is marked done, kee
   await move.focus();
   // Type-ahead picks the next option starting with S; arrow keys open a popup on macOS instead.
   await page.keyboard.press("S");
-  await expect(liveRegion(page)).toContainText("SYN 101 moved to Spring 2027.");
+  const moved =
+    "SYN 101 moved to Spring 2027. 4 courses planned. 2 aren't met yet and 1 needs a manual check.";
+  await expect(status(page)).toHaveText(moved);
   // The select re-rendered under its new term and has focus again.
   await expect(
     terms.locator("div", { has: page.getByRole("heading", { name: /^Spring 2027/ }) }),
   ).toContainText("SYN 101");
   await expect(move).toBeFocused();
 
+  // The same message again is a fresh node, so it's read again.
+  await status(page)
+    .locator("span")
+    .evaluate((el) => el.setAttribute("data-old", ""));
+  await move.selectOption("Fall 2026");
+  await move.selectOption("Spring 2027");
+  await expect(status(page)).toHaveText(moved);
+  await expect(status(page).locator("span[data-old]")).toHaveCount(0);
+
   await terms.getByRole("button", { name: "Mark as done: Fall 2026" }).focus();
   await page.keyboard.press("Enter");
   await expect(terms.getByRole("button", { name: "Mark as planned: Fall 2026" })).toBeFocused();
-  await expect(liveRegion(page)).toContainText("Fall 2026 marked done.");
+  await expect(status(page)).toContainText("Fall 2026 marked done.");
 
   await page.keyboard.press("Enter");
   await expect(terms.getByRole("button", { name: "Mark as done: Fall 2026" })).toBeFocused();
-  await expect(liveRegion(page)).toContainText("Fall 2026 marked planned.");
+  await expect(status(page)).toContainText("Fall 2026 marked planned.");
   await noAxeViolations(page);
 });
