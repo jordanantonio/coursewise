@@ -42,7 +42,11 @@ Add `packages/core/schema/program.schema.json` (with a shared `$defs` file for `
   "allocation": "exclusive",
   "groups": [
     { "label": "Foundation", "need": { "all": true }, "courses": ["SYN 174", "SYN 175"] },
-    { "label": "Senior SYN", "need": { "units": 18 }, "filter": { "subjects": ["SYN"], "minLevel": 300 } },
+    {
+      "label": "Senior SYN",
+      "need": { "units": 18 },
+      "filter": { "subjects": ["SYN"], "minLevel": 300 }
+    },
     { "label": "Honors standing", "manual": "Maintain the honors GPA." }
   ]
 }
@@ -60,12 +64,12 @@ Add `packages/core/schema/program.schema.json` (with a shared `$defs` file for `
 
 ## Core and integration
 
-| Shared in core | UAlberta integration |
-| --- | --- |
-| `Program` schema, generated types, Ajv validation | Fetching or hand-curating program pages per calendar year, with source URL, fetch date and reuse terms (ADR-0003) |
-| Group evaluator, allocation, unit sums, caps, "Check yourself" results | Course level from the code number, and junior (100) and senior (200+) mapped to `minLevel` |
-| Plain-language progress lines ("12 of 18 units") | Subject lists for "Arts units" and "outside Arts", and faculty-level BA and BSc rules as reusable groups |
-| Exclusion handling, using existing course `exclusion` rules | Which programs allow double counting (`allocation` value) |
+| Shared in core                                                         | UAlberta integration                                                                                              |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `Program` schema, generated types, Ajv validation                      | Fetching or hand-curating program pages per calendar year, with source URL, fetch date and reuse terms (ADR-0003) |
+| Group evaluator, allocation, unit sums, caps, "Check yourself" results | Course level from the code number, and junior (100) and senior (200+) mapped to `minLevel`                        |
+| Plain-language progress lines ("12 of 18 units")                       | Subject lists for "Arts units" and "outside Arts", and faculty-level BA and BSc rules as reusable groups          |
+| Exclusion handling, using existing course `exclusion` rules            | Which programs allow double counting (`allocation` value)                                                         |
 
 Core never knows what "junior", "Arts" or "honors" means. It only sees subjects, levels, units and caps.
 
