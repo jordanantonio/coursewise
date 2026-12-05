@@ -1,3 +1,5 @@
+export type { CalendarRule } from "./calendar-rule.generated.ts";
+export { type DegreeFacts, evaluateCalendarRule } from "./calendar-rule.ts";
 export type * from "./course.generated.ts";
 export {
   addCourse,

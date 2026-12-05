@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from bs4 import Comment, NavigableString, Tag
 
-from .rules import normalize
+from .rules import normalize, walk
 from .source import program_types
 
 
@@ -36,7 +36,6 @@ def extract(snapshot, program, courses):
                 headings=[title for _, title in headings],
             )
             blocks.append(block)
-            from .rules import walk
 
             for node in walk(rule):
                 if node["kind"] == "manual":
@@ -45,6 +44,31 @@ def extract(snapshot, program, courses):
                     issues.append(
                         f"{url} block {ordinal}: unknown course {node['code']}"
                     )
+
+        def list_rule(item):
+            nested = item.find(["ul", "ol"], recursive=False)
+            if nested is None:
+                return normalize(" ".join(item.stripped_strings))
+            children = [list_rule(li) for li in nested.find_all("li", recursive=False)]
+            label = " ".join(
+                part.get_text(" ", strip=True)
+                if isinstance(part, Tag)
+                else str(part).strip()
+                for part in item.contents
+                if part is not nested
+            ).strip()
+            groups = {
+                "Complete all of:": "all",
+                "Complete one of:": "any",
+                "Complete each group without double counting:": "exclusive",
+            }
+            if (
+                label in groups
+                and children
+                and len(item.find_all(["ul", "ol"], recursive=False)) == 1
+            ):
+                return {"kind": groups[label], "children": children}
+            return {"kind": "manual", "reason": "Review nested list scope"}
 
         def parse(el):
             if isinstance(el, Comment):
@@ -68,7 +92,7 @@ def extract(snapshot, program, courses):
                 for child in el.children:
                     parse(child)
             else:
-                rule = normalize(text)
+                rule = list_rule(el) if el.name == "li" else normalize(text)
                 # Only explicit unconditional references inherit rules. Other links retain context.
                 links = list(snapshot.links(el, url))
                 if (

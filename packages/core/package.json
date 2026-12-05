@@ -11,7 +11,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "gen:types": "json2ts -i schema/course.schema.json -o src/course.generated.ts && json2ts -i schema/program.schema.json -o src/program.generated.ts && json2ts -i schema/section.schema.json -o src/section.generated.ts && json2ts -i schema/review.schema.json -o src/review.generated.ts"
+    "gen:types": "json2ts -i schema/course.schema.json -o src/course.generated.ts && json2ts -i schema/program.schema.json -o src/program.generated.ts && json2ts -i schema/section.schema.json -o src/section.generated.ts && json2ts -i schema/review.schema.json -o src/review.generated.ts && json2ts -i schema/calendar-rule.schema.json -o src/calendar-rule.generated.ts"
   },
   "devDependencies": {
     "json-schema-to-typescript": "^16.0.0"

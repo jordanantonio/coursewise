@@ -7,6 +7,19 @@ CODE = r"[A-Z]{2,8}(?: [A-Z]{1,5})? \d{3,4}[A-Z]?"
 
 def normalize(text):
     clause = text.rstrip(".")
+    substitution = re.fullmatch(rf"({CODE}) may be substituted for ({CODE})", clause)
+    if substitution:
+        return {
+            "kind": "any",
+            "children": [normalize(substitution[2]), normalize(substitution[1])],
+        }
+    conditional = re.fullmatch(r"If (.+?), (complete .+)", clause)
+    if conditional:
+        return {
+            "kind": "conditional",
+            "condition": conditional[1],
+            "children": [normalize("C" + conditional[2][1:])],
+        }
     if re.fullmatch(CODE, clause):
         return {"kind": "course", "code": clause}
     for prefix, kind, sep in [
