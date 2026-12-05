@@ -9,7 +9,7 @@ import {
   termOrder,
 } from "@coursewise/core";
 import { useEffect, useMemo, useState } from "react";
-import { courseSlug } from "../lib/courses.ts";
+import { courseSlug } from "../lib/course-format.ts";
 import { calendarFile } from "../lib/ics.ts";
 import { usePlan } from "../lib/plan.ts";
 import { icons } from "./RequirementLines.tsx";
