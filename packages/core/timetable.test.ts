@@ -7,6 +7,7 @@ import {
   formatTime,
   generateTimetables,
   meetingsOverlap,
+  parseCalendarDate,
   type Section,
   sectionsConflict,
   slotKey,
@@ -46,6 +47,44 @@ describe("time formatting and overlap detection", () => {
       "Mon, Wed, Fri · 10:00 AM–10:50 AM",
     );
     expect(formatSectionMeetings({ meetings: [] })).toBe("Times TBA / Asynchronous");
+  });
+
+  test("meetings conflict only on weekdays within their inclusive date ranges", () => {
+    const slot: Section["meetings"][number] = {
+      days: ["Mon", "Tue"],
+      startMinutes: 600,
+      endMinutes: 660,
+    };
+    const early = { ...slot, startDate: "2026-09-01", endDate: "2026-09-07" };
+    expect(meetingsOverlap(early, { ...slot, startDate: "2026-09-08" })).toEqual([]);
+    expect(meetingsOverlap(early, { ...slot, startDate: "2026-09-07" })).toEqual(["Mon"]);
+    expect(meetingsOverlap(slot, early)).toEqual(["Mon", "Tue"]);
+  });
+
+  test("parseCalendarDate rejects impossible calendar dates and accepts leap dates", () => {
+    expect(parseCalendarDate("2026-13-01")).toBeNull();
+    expect(parseCalendarDate("2026-02-30")).toBeNull();
+    expect(parseCalendarDate("2026-02-29")).toBeNull();
+    expect(parseCalendarDate("1900-02-29")).toBeNull();
+    expect(parseCalendarDate("0000-01-01")).toBeNull();
+    expect(parseCalendarDate("not-a-date")).toBeNull();
+    expect(parseCalendarDate("2024-02-29")).toBe(Date.UTC(2024, 1, 29));
+    expect(parseCalendarDate("2000-02-29")).toBe(Date.UTC(2000, 1, 29));
+  });
+
+  test("meetingsOverlap handles malformed and inverted meeting dates without NaN", () => {
+    const slot: Section["meetings"][number] = {
+      days: ["Mon", "Wed"],
+      startMinutes: 600,
+      endMinutes: 660,
+    };
+    const malformed = { ...slot, startDate: "2026-13-01", endDate: "2026-13-31" };
+    expect(meetingsOverlap(malformed, slot)).toEqual(["Mon", "Wed"]);
+    expect(meetingsOverlap(malformed, malformed)).toEqual(["Mon", "Wed"]);
+    const badFeb = { ...slot, startDate: "2026-02-30", endDate: "2026-02-31" };
+    expect(meetingsOverlap(badFeb, slot)).toEqual(["Mon", "Wed"]);
+    const inverted = { ...slot, startDate: "2026-10-12", endDate: "2026-10-01" };
+    expect(meetingsOverlap(inverted, slot)).toEqual([]);
   });
 
   test("meetingsOverlap detects partial/full overlaps and ignores back-to-back slots", () => {

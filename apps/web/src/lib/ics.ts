@@ -1,4 +1,10 @@
-import { type Course, type Term, type TimetableOption, weekdays } from "@coursewise/core";
+import {
+  type Course,
+  parseCalendarDate,
+  type Term,
+  type TimetableOption,
+  weekdays,
+} from "@coursewise/core";
 
 const months = { Fall: [8, 12], Winter: [0, 4], Spring: [4, 6], Summer: [6, 8] } as const;
 const codes = { Mon: "MO", Tue: "TU", Wed: "WE", Thu: "TH", Fri: "FR", Sat: "SA", Sun: "SU" };
@@ -38,9 +44,8 @@ export function calendarFile(
   created: Date,
 ) {
   const [start, end] = months[term.season];
-  const first = Date.UTC(term.year, start, 1);
-  const firstWeekday = (new Date(first).getUTCDay() + 6) % 7; // Monday is index zero in weekdays.
-  const until = timestamp(new Date(Date.UTC(term.year, end, 0, 23, 59, 59)));
+  const termStart = Date.UTC(term.year, start, 1);
+  const termEnd = Date.UTC(term.year, end, 0);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -52,8 +57,15 @@ export function calendarFile(
     const title = courses.find((c) => c.code === section.courseCode)?.title;
     for (const [index, meeting] of section.meetings.entries()) {
       const days = weekdays.filter((d) => meeting.days.includes(d));
+      if (days.length === 0) continue;
+      const first = meeting.startDate ? parseCalendarDate(meeting.startDate) : termStart;
+      const last = meeting.endDate ? parseCalendarDate(meeting.endDate) : termEnd;
+      if (first === null || last === null) continue;
+      const firstWeekday = (new Date(first).getUTCDay() + 6) % 7;
       const offset = Math.min(...days.map((d) => (weekdays.indexOf(d) + 7 - firstWeekday) % 7));
       const date = first + offset * 86400000;
+      if (date > last) continue;
+      const until = timestamp(new Date(last + 86399000));
       lines.push(
         "BEGIN:VEVENT",
         `UID:${term.year}-${term.season}-${encodeURIComponent(section.id)}-${index}@coursewise`,

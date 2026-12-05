@@ -8,6 +8,10 @@
 export type SectionTermSeason = "Fall" | "Winter" | "Spring" | "Summer";
 export type SectionComponent = "LEC" | "LAB" | "SEM" | "TUT";
 export type Weekday = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
+/**
+ * Valid Gregorian calendar date in YYYY-MM-DD format.
+ */
+export type CalendarDate = string;
 
 /**
  * One scheduled class section in one term. Generated types come from here: edit this file, then run `pnpm gen:types`.
@@ -48,5 +52,7 @@ export interface Meeting {
   days: [Weekday, ...Weekday[]];
   startMinutes: number;
   endMinutes: number;
+  startDate?: CalendarDate;
+  endDate?: CalendarDate;
   location?: string;
 }

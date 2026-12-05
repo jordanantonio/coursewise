@@ -2,7 +2,7 @@
 
 import re
 import sys
-from datetime import time
+from datetime import date, time
 
 from bs4 import BeautifulSoup
 
@@ -22,7 +22,7 @@ DAYS = dict(
     zip("MTWRFSU", ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), strict=True)
 )
 WEEKLY_SLOT = re.compile(
-    r"\d{4}-\d\d-\d\d - \d{4}-\d\d-\d\d(?: \(([MTWRFSU]+)\) (\d\d:\d\d) - (\d\d:\d\d))?"
+    r"(\d{4}-\d\d-\d\d) - (\d{4}-\d\d-\d\d)(?: \(([MTWRFSU]+)\) (\d\d:\d\d) - (\d\d:\d\d))?"
 )
 
 
@@ -40,12 +40,17 @@ def _meetings(cell):
             match = WEEKLY_SLOT.match(text, pos)
             if not match:
                 raise ValueError("meeting cannot be represented as a weekly slot")
-            if match[1]:
+            start_date, end_date, days, start_time, end_time = match.groups()
+            if date.fromisoformat(start_date) > date.fromisoformat(end_date):
+                raise ValueError("meeting end date precedes start date")
+            if days:
                 meetings.append(
                     {
-                        "days": [DAYS[d] for d in match[1]],
-                        "startMinutes": _minutes(match[2]),
-                        "endMinutes": _minutes(match[3]),
+                        "startDate": start_date,
+                        "endDate": end_date,
+                        "days": [DAYS[d] for d in days],
+                        "startMinutes": _minutes(start_time),
+                        "endMinutes": _minutes(end_time),
                     }
                 )
             pos = match.end()
@@ -76,7 +81,11 @@ def sections_from_page(course, html):
             continue
         batch = []
         try:
-            for table in heading.find_next_siblings("table"):
+            for table in heading.find_next_siblings():
+                if table.name == "h2":
+                    break
+                if table.name != "table":
+                    continue
                 for row in table.select("tbody tr"):
                     label = row.select_one('[data-card-title="Section"]')
                     times = row.select_one('[data-card-title="Class times"]')
