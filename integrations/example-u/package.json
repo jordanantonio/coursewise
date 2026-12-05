@@ -1,0 +1,15 @@
+{
+  "name": "@coursewise/example-u",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@coursewise/core": "workspace:*",
+    "ajv": "^8.20.0"
+  },
+  "exports": {
+    "./fixtures/courses.json": "./fixtures/courses.json",
+    "./fixtures/programs.json": "./fixtures/programs.json",
+    "./fixtures/reviews.json": "./fixtures/reviews.json",
+    "./fixtures/sections.json": "./fixtures/sections.json"
+  }
+}

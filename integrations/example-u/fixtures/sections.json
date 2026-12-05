@@ -1,0 +1,215 @@
+[
+  {
+    "id": "mth-1010-fall-2026-lec-a1",
+    "courseCode": "MTH 1010",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Fall",
+      "year": 2026
+    },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 540,
+        "endMinutes": 590,
+        "location": "Euler Building 110"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/mth-1010#fall-2026-a1"
+  },
+  {
+    "id": "mth-1010-fall-2026-lec-a2",
+    "courseCode": "MTH 1010",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Fall",
+      "year": 2026
+    },
+    "component": "LEC",
+    "section": "A2",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 600,
+        "endMinutes": 680,
+        "location": "Euler Building 120"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/mth-1010#fall-2026-a2"
+  },
+  {
+    "id": "csc-1100-fall-2026-lec-a1",
+    "courseCode": "CSC 1100",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Fall",
+      "year": 2026
+    },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 540,
+        "endMinutes": 590,
+        "location": "Lovelace Hall 200"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-1100#fall-2026-a1"
+  },
+  {
+    "id": "csc-1100-fall-2026-lab-l1",
+    "courseCode": "CSC 1100",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Fall",
+      "year": 2026
+    },
+    "component": "LAB",
+    "section": "L1",
+    "meetings": [
+      {
+        "days": ["Tue"],
+        "startMinutes": 780,
+        "endMinutes": 890,
+        "location": "Lovelace Lab 3"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-1100#fall-2026-l1"
+  },
+  {
+    "id": "csc-1100-fall-2026-lab-l2",
+    "courseCode": "CSC 1100",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Fall",
+      "year": 2026
+    },
+    "component": "LAB",
+    "section": "L2",
+    "meetings": [
+      {
+        "days": ["Thu"],
+        "startMinutes": 780,
+        "endMinutes": 890,
+        "location": "Lovelace Lab 3"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-1100#fall-2026-l2"
+  },
+  {
+    "id": "eng-1000-fall-2026-lec-x1",
+    "courseCode": "ENG 1000",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Fall",
+      "year": 2026
+    },
+    "component": "LEC",
+    "section": "X1",
+    "meetings": [],
+    "officialUrl": "https://catalogue.example.org/courses/eng-1000#fall-2026-x1"
+  },
+  {
+    "id": "eng-1000-winter-2027-lec-a1",
+    "courseCode": "ENG 1000",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Winter",
+      "year": 2027
+    },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed", "Fri"],
+        "startMinutes": 660,
+        "endMinutes": 710,
+        "location": "Writing Centre 5"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/eng-1000#winter-2027-a1"
+  },
+  {
+    "id": "csc-2200-winter-2027-lec-a1",
+    "courseCode": "CSC 2200",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Winter",
+      "year": 2027
+    },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 600,
+        "endMinutes": 680,
+        "location": "Lovelace Hall 210"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-2200#winter-2027-a1"
+  },
+  {
+    "id": "csc-2200-winter-2027-lab-l1",
+    "courseCode": "CSC 2200",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Winter",
+      "year": 2027
+    },
+    "component": "LAB",
+    "section": "L1",
+    "meetings": [
+      {
+        "days": ["Wed"],
+        "startMinutes": 840,
+        "endMinutes": 950,
+        "location": "Lovelace Lab 4"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-2200#winter-2027-l1"
+  },
+  {
+    "id": "csc-2400-winter-2027-lec-a1",
+    "courseCode": "CSC 2400",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Winter",
+      "year": 2027
+    },
+    "component": "LEC",
+    "section": "A1",
+    "meetings": [
+      {
+        "days": ["Tue", "Thu"],
+        "startMinutes": 600,
+        "endMinutes": 680,
+        "location": "Lovelace Hall 220"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-2400#winter-2027-a1"
+  },
+  {
+    "id": "csc-2400-winter-2027-lec-b1",
+    "courseCode": "CSC 2400",
+    "calendarYear": "2026-27",
+    "term": {
+      "season": "Winter",
+      "year": 2027
+    },
+    "component": "LEC",
+    "section": "B1",
+    "meetings": [
+      {
+        "days": ["Mon", "Wed"],
+        "startMinutes": 780,
+        "endMinutes": 860,
+        "location": "Lovelace Hall 220"
+      }
+    ],
+    "officialUrl": "https://catalogue.example.org/courses/csc-2400#winter-2027-b1"
+  }
+]

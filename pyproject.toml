@@ -10,7 +10,8 @@ dependencies = [
 package = false
 
 [tool.uv.workspace]
-members = ["integrations/*"]
+# Only integrations with Python fetch code; add yours here with its pyproject.toml.
+members = ["integrations/ualberta"]
 
 [tool.uv.sources]
 coursewise-ualberta = { workspace = true }

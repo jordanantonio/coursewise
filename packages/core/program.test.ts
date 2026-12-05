@@ -96,6 +96,8 @@ describe("course code parsing and selectors", () => {
     expect(courseLevel("MA PH 251")).toBe(251);
     expect(courseSubject("E E 380A")).toBe("E E");
     expect(courseLevel("E E 380A")).toBe(380);
+    expect(courseSubject("CSC 2200")).toBe("CSC");
+    expect(courseLevel("CSC 2200")).toBe(2200);
     expect(courseSubject("NOLEVEL")).toBeNull();
     expect(courseLevel("NOLEVEL")).toBeNull();
   });

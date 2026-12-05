@@ -1,0 +1,140 @@
+[
+  {
+    "id": "example-poly/bcs",
+    "title": "Bachelor of Computing Science",
+    "calendarYear": "2026-27",
+    "officialUrl": "https://calendar.example.org/2026-27/programs/bcs",
+    "wording": "Bachelor of Computing Science (2026-27 entry year, 24 synthetic units)",
+    "totalUnits": 24,
+    "allocation": "exclusive",
+    "groups": [
+      {
+        "kind": "all",
+        "id": "core",
+        "label": "Core computing courses",
+        "courses": ["CSC 1100", "CSC 2200", "CSC 2400"]
+      },
+      {
+        "kind": "units",
+        "id": "math",
+        "label": "Mathematics",
+        "minUnits": 3,
+        "from": {
+          "subjects": ["MTH"]
+        }
+      },
+      {
+        "kind": "units",
+        "id": "communication",
+        "label": "Communication",
+        "minUnits": 3,
+        "from": {
+          "courses": ["ENG 1000"]
+        }
+      },
+      {
+        "kind": "units",
+        "id": "upper-csc",
+        "label": "Upper-level CSC",
+        "minUnits": 6,
+        "from": {
+          "subjects": ["CSC"],
+          "minLevel": 3000
+        }
+      },
+      {
+        "kind": "cap",
+        "id": "first-year-cap",
+        "label": "First-year unit cap",
+        "maxUnits": 12,
+        "from": {
+          "maxLevel": 1999
+        }
+      },
+      {
+        "kind": "manual",
+        "id": "standing",
+        "label": "Academic standing",
+        "text": "Meet the program GPA and work-term requirements in the official calendar."
+      }
+    ]
+  },
+  {
+    "id": "example-poly/bcs",
+    "title": "Bachelor of Computing Science",
+    "calendarYear": "2025-26",
+    "officialUrl": "https://calendar.example.org/2025-26/programs/bcs",
+    "wording": "Bachelor of Computing Science (2025-26 entry year, 18 synthetic units)",
+    "totalUnits": 18,
+    "allocation": "exclusive",
+    "groups": [
+      {
+        "kind": "all",
+        "id": "core",
+        "label": "Core computing courses",
+        "courses": ["CSC 1100", "CSC 2200", "CSC 2400"]
+      },
+      {
+        "kind": "units",
+        "id": "math",
+        "label": "Mathematics",
+        "minUnits": 3,
+        "from": {
+          "subjects": ["MTH"]
+        }
+      },
+      {
+        "kind": "units",
+        "id": "communication",
+        "label": "Communication",
+        "minUnits": 3,
+        "from": {
+          "courses": ["ENG 1000"]
+        }
+      },
+      {
+        "kind": "cap",
+        "id": "first-year-cap",
+        "label": "First-year unit cap",
+        "maxUnits": 12,
+        "from": {
+          "maxLevel": 1999
+        }
+      },
+      {
+        "kind": "manual",
+        "id": "standing",
+        "label": "Academic standing",
+        "text": "Meet the program GPA and work-term requirements in the official calendar."
+      }
+    ]
+  },
+  {
+    "id": "example-poly/cert-applied-math",
+    "title": "Certificate in Applied Mathematics",
+    "calendarYear": "2026-27",
+    "officialUrl": "https://calendar.example.org/2026-27/programs/cert-applied-math",
+    "wording": "Certificate in Applied Mathematics (6 synthetic units)",
+    "totalUnits": 6,
+    "allocation": "shared",
+    "groups": [
+      {
+        "kind": "all",
+        "id": "calculus",
+        "label": "Calculus",
+        "courses": ["MTH 1010"]
+      },
+      {
+        "kind": "units",
+        "id": "computing",
+        "label": "Second-year computing",
+        "minUnits": 3,
+        "from": {
+          "subjects": ["CSC"],
+          "minLevel": 2000,
+          "maxLevel": 2999
+        }
+      }
+    ]
+  }
+]

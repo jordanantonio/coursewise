@@ -241,6 +241,15 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  integrations/example-u:
+    devDependencies:
+      '@coursewise/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+
   integrations/ualberta:
     devDependencies:
       '@coursewise/core':
