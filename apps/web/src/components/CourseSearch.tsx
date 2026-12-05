@@ -223,6 +223,24 @@ const count = (n: number, query: string) =>
     : `${n} ${n === 1 ? "course matches" : "courses match"} “${query}”`;
 
 /**
+ * Clears a live-region label, then restores it in a later task so repeated identical
+ * messages produce a distinct DOM mutation for screen readers. Returns a cancel callback.
+ */
+export function scheduleLiveAnnouncement(
+  label: string,
+  setText: (text: string) => void,
+  schedule: (callback: () => void) => ReturnType<typeof setTimeout> = (callback) =>
+    setTimeout(callback, 0),
+  cancel: (handle: ReturnType<typeof setTimeout>) => void = clearTimeout,
+): () => void {
+  setText("");
+  const handle = schedule(() => {
+    setText(label);
+  });
+  return () => cancel(handle);
+}
+
+/**
  * Courses screen island: results, filter pills and the selected-course panel.
  * The search form lives in the page's title tile (see pages/index.astro); this takes it over by id.
  * Query, filter and selection stay synced with the URL and history state so searches can be shared
@@ -234,6 +252,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   const [selected, setSelected] = useState<string | null>(null);
   const [pendingFocus, setPendingFocus] = useState<{ target: ReturnFocus } | null>(null);
   const [announcementId, setAnnouncementId] = useState(0);
+  const [announcement, setAnnouncement] = useState("");
   const allPill = useRef<HTMLButtonElement>(null);
   const resultsRef = useRef<HTMLUListElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -246,6 +265,8 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   const shown = found.filter((course) => matchesFilter(course, filter));
   // An exact code match sorts first, so it is selected by default.
   const current = shown.find((course) => course.code === selected) ?? shown[0];
+  const resultLabel =
+    found.length === 0 ? `No courses match “${query}”` : count(shown.length, query);
 
   const latestRef = useRef({ courses, query, filter, current });
   latestRef.current = { courses, query, filter, current };
@@ -257,6 +278,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
     const applyRestored = (options: { allowReferrer: boolean; allowFocus: boolean }) => {
       const next = resolveSearchState(latestRef.current.courses, options);
       setAnnouncementId(0);
+      setAnnouncement("");
       input.value = next.query;
       setQuery(next.query);
       setFilter(next.filter);
@@ -272,6 +294,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
       const activeFilter = latestRef.current.filter;
       clearReturnSnapshot();
       writeHistory("push", { query: q, filter: activeFilter, selected: null });
+      setAnnouncement("");
       setAnnouncementId((id) => id + 1);
       setQuery(q);
       setSelected(null);
@@ -376,11 +399,17 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
     setPendingFocus(null);
   }, [pendingFocus, formId]);
 
+  useEffect(() => {
+    if (announcementId === 0) return;
+    return scheduleLiveAnnouncement(resultLabel, setAnnouncement);
+  }, [announcementId, resultLabel]);
+
   const selectFilter = (nextFilter: Filter) => {
     const nextShown = found.filter((course) => matchesFilter(course, nextFilter));
     const nextSelected =
       selected && nextShown.some((course) => course.code === selected) ? selected : null;
     clearReturnSnapshot();
+    setAnnouncement("");
     setAnnouncementId((id) => id + 1);
     setFilter(nextFilter);
     setSelected(nextSelected);
@@ -393,8 +422,6 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
     writeHistory("replace", { query, filter, selected: code });
   };
 
-  const resultLabel =
-    found.length === 0 ? `No courses match “${query}”` : count(shown.length, query);
   const results =
     found.length === 0 ? (
       <section className={`${styles.tile} ${styles.main}`} aria-labelledby="results-heading">
@@ -472,7 +499,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   return (
     <>
       <div className="visually-hidden" role="status" aria-atomic="true">
-        {announcementId > 0 && <span key={announcementId}>{resultLabel}</span>}
+        {announcement}
       </div>
       {results}
     </>
