@@ -8,6 +8,6 @@ const [local] = Object.values(
     import: "default",
   }),
 );
-export const sections = (
-  local && process.env.COURSEWISE_DATA !== "synthetic" ? local : fixtures
-) as Section[];
+const forceSynthetic =
+  typeof process !== "undefined" && process.env?.COURSEWISE_DATA === "synthetic";
+export const sections = (local && !forceSynthetic ? local : fixtures) as Section[];

@@ -7,7 +7,7 @@ import {
   type ProgramCourse,
   type ResultState,
 } from "@coursewise/core";
-import { calendarLabel, courseSlug } from "../lib/courses.ts";
+import { calendarLabel, courseSlug } from "../lib/course-format.ts";
 import styles from "./DegreeProgress.module.css";
 import { icons } from "./RequirementLines.tsx";
 

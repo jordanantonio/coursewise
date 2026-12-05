@@ -8,7 +8,7 @@ import {
 import checkYourselfIcon from "../icons/status-check-yourself.svg?url";
 import metIcon from "../icons/status-met.svg?url";
 import notMetIcon from "../icons/status-not-met.svg?url";
-import { courseSlug } from "../lib/courses.ts";
+import { courseSlug } from "../lib/course-format.ts";
 import styles from "./RequirementLines.module.css";
 
 /** A requirement line; state is null when it hasn't been checked against a plan. */

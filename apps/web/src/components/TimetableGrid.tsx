@@ -8,7 +8,7 @@ import {
   weekdays,
 } from "@coursewise/core";
 import { useMemo } from "react";
-import { courseSlug } from "../lib/courses.ts";
+import { courseSlug } from "../lib/course-format.ts";
 import styles from "./TimetableBuilder.module.css";
 import grid from "./TimetableGrid.module.css";
 

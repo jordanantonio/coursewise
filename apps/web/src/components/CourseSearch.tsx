@@ -1,6 +1,6 @@
 import { type Course, checkCourse, type Plan, searchCourses, summarize } from "@coursewise/core";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { calendarLabel, courseFacts, courseSlug } from "../lib/courses.ts";
+import { calendarLabel, courseFacts, courseSlug } from "../lib/course-format.ts";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./CourseSearch.module.css";
 import { PlanToggle } from "./PlanToggle.tsx";

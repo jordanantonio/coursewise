@@ -26,7 +26,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { courseSlug } from "../lib/courses.ts";
+import { courseSlug } from "../lib/course-format.ts";
 import { usePlan } from "../lib/plan.ts";
 import { DegreeProgress } from "./DegreeProgress.tsx";
 import styles from "./MyPlan.module.css";

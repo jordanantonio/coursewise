@@ -12,13 +12,14 @@ const [local] = Object.values(
 );
 
 const synthetic = hasSyntheticCourses(courses);
+const forceSynthetic =
+  typeof process !== "undefined" && process.env?.COURSEWISE_DATA === "synthetic";
 
 export const reviews = (
-  local && process.env.COURSEWISE_DATA !== "synthetic" ? local : synthetic ? fixtures : []
+  local && !forceSynthetic ? local : synthetic ? fixtures : []
 ) as CourseReview[];
 
-export const isSyntheticReviews =
-  !(local && process.env.COURSEWISE_DATA !== "synthetic") && synthetic;
+export const isSyntheticReviews = !(local && !forceSynthetic) && synthetic;
 
 /** Approved reviews for one course, safe to embed in static course pages. */
 export const reviewsForCourse = (courseCode: string) => filterReviews(reviews, courseCode);
