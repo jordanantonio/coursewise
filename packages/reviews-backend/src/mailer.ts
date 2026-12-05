@@ -56,6 +56,7 @@ export class HttpVerificationMailer implements VerificationMailer {
     const response = await this.fetchFn(this.endpointUrl, {
       method: "POST",
       headers,
+      redirect: "manual",
       body: JSON.stringify({
         from: this.fromAddress,
         to: params.to,
@@ -72,6 +73,10 @@ export class HttpVerificationMailer implements VerificationMailer {
         ].join("\n"),
       }),
     });
+
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error(`Email relay redirect (HTTP ${response.status}) is not permitted`);
+    }
 
     if (!response.ok) {
       throw new Error(`Email relay returned HTTP ${response.status}`);
