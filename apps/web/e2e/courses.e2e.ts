@@ -55,6 +55,17 @@ test("a search in the URL is applied on load", async ({ page }) => {
   await page.goto("/?q=exm");
   await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("exm");
   await expect(rowCodes(page)).toHaveText(["EXM 130", "EXM 135"]);
+
+  await page.goto("/?q=syn&filter=winter&course=syn-350");
+  await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("syn");
+  await expect(
+    page.getByRole("group", { name: "Show only" }).getByRole("button", { name: "Winter" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 350/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Advanced Synthesis");
 });
 
 test("an exact code match is selected", async ({ page }) => {
@@ -172,4 +183,193 @@ test("courses screen has no axe violations", async ({ page }) => {
   expect(await axe()).toEqual([]);
   await search(page, "nothing like this");
   expect(await axe()).toEqual([]);
+});
+
+test("navigating back after following prerequisite links restores query, filter, selection and focus", async ({
+  page,
+}) => {
+  const pill = (name: string) =>
+    page.getByRole("group", { name: "Show only" }).getByRole("button", { name, exact: true });
+
+  await search(page, "syn");
+  await pill("Fall").click();
+  await results(page)
+    .getByRole("button", { name: /^SYN 301/ })
+    .click();
+
+  await expect(page).toHaveURL(/\?q=syn&filter=fall&course=syn-301$/);
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Applied Synthesis");
+
+  // Follow a prerequisite link from the side panel, then another prerequisite from that course page.
+  await panel(page).getByRole("link", { name: "SYN 201" }).click();
+  await expect(page).toHaveURL(/\/courses\/syn-201$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "SYN 201 Intermediate Synthesis",
+  );
+
+  await page
+    .getByRole("region", { name: /Prerequisites/ })
+    .getByRole("link", { name: "SYN 101" })
+    .click();
+  await expect(page).toHaveURL(/\/courses\/syn-101$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/courses\/syn-201$/);
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\?q=syn&filter=fall&course=syn-301$/);
+  await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("syn");
+  await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
+  await expect(rowCodes(page)).toHaveText([
+    "SYN 101",
+    "SYN 201",
+    "SYN 210",
+    "SYN 220",
+    "SYN 301",
+    "SYN 340",
+    "SYN 399",
+  ]);
+  await expect(results(page).getByRole("button", { name: /^SYN 301/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Applied Synthesis");
+  await expect(panel(page).getByRole("link", { name: "SYN 201" })).toBeFocused();
+
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("by keyboard, returning from prerequisite and detail links restores state and focus", async ({
+  page,
+}) => {
+  const pill = (name: string) =>
+    page.getByRole("group", { name: "Show only" }).getByRole("button", { name, exact: true });
+  const searchbox = page.getByRole("searchbox", { name: "Search courses" });
+
+  await searchbox.focus();
+  await searchbox.fill("syn 3");
+  await page.keyboard.press("Enter");
+  await pill("Fall").focus();
+  await page.keyboard.press("Enter");
+  await results(page)
+    .getByRole("button", { name: /^SYN 340/ })
+    .focus();
+  await page.keyboard.press("Enter");
+
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Synthesis Studio");
+
+  // Follow prerequisite link by keyboard, then go back via browser history.
+  const prereqLink = panel(page).getByRole("link", { name: "SYN 202" });
+  await prereqLink.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/courses\/syn-202$/);
+
+  await page.goBack();
+  await expect(searchbox).toHaveValue("syn 3");
+  await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 340/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Synthesis Studio");
+  await expect(panel(page).getByRole("link", { name: "SYN 202" })).toBeFocused();
+
+  // Keyboard flow continues directly to the next prerequisite link in the panel.
+  await page.keyboard.press("Tab");
+  await expect(panel(page).getByRole("link", { name: "SYN 210" })).toBeFocused();
+
+  // Follow Full course page link by keyboard, then return via the course page's Courses back link.
+  const detailLink = panel(page).getByRole("link", { name: "Full course page" });
+  await detailLink.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/courses\/syn-340$/);
+
+  const backLink = page.locator("main").getByRole("link", { name: "Courses" });
+  await backLink.focus();
+  await page.keyboard.press("Enter");
+  await expect(searchbox).toHaveValue("syn 3");
+  await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 340/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("link", { name: "Full course page" })).toBeFocused();
+
+  // Follow Full course page again and return via browser Back.
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/courses\/syn-340$/);
+  await page.goBack();
+  await expect(searchbox).toHaveValue("syn 3");
+  await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 340/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("link", { name: "Full course page" })).toBeFocused();
+
+  // Reloading keeps query, filter and selection without hijacking focus back into the panel.
+  await page.reload();
+  await expect(searchbox).toHaveValue("syn 3");
+  await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 340/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("link", { name: "Full course page" })).not.toBeFocused();
+});
+
+test("browser back between searches restores each search's filter and selection", async ({
+  page,
+}) => {
+  const pill = (name: string) =>
+    page.getByRole("group", { name: "Show only" }).getByRole("button", { name, exact: true });
+
+  await search(page, "syn");
+  await pill("Fall").click();
+  await results(page)
+    .getByRole("button", { name: /^SYN 301/ })
+    .click();
+
+  await search(page, "exm");
+  await pill("Winter").click();
+  await results(page)
+    .getByRole("button", { name: /^EXM 135/ })
+    .click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Examples in Theory");
+
+  await page.goBack();
+  await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("syn");
+  await expect(pill("Fall")).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 301/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Applied Synthesis");
+});
+
+test("navigating back restores filter, selection and focus even without a search query", async ({
+  page,
+}) => {
+  const pill = (name: string) =>
+    page.getByRole("group", { name: "Show only" }).getByRole("button", { name, exact: true });
+
+  await pill("Winter").click();
+  await results(page)
+    .getByRole("button", { name: /^SYN 350/ })
+    .click();
+  await expect(page).toHaveURL(/\?filter=winter&course=syn-350$/);
+
+  await panel(page).getByRole("link", { name: "SYN 301" }).click();
+  await expect(page).toHaveURL(/\/courses\/syn-301$/);
+
+  await page.goBack();
+  await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("");
+  await expect(pill("Winter")).toHaveAttribute("aria-pressed", "true");
+  await expect(results(page).getByRole("button", { name: /^SYN 350/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Advanced Synthesis");
+  await expect(panel(page).getByRole("link", { name: "SYN 301" })).toBeFocused();
 });

@@ -25,7 +25,9 @@ export function requirementLines(course: Pick<Course, "prerequisiteWording" | "r
   const top = rule.kind === "all" ? rule.of : [rule];
   return top.map(
     (r): RequirementLine => ({
-      label: describe(r),
+      label: describe(r)
+        .map((part) => (typeof part === "string" ? part : part.code))
+        .join(""),
       manual: r.kind === "manual" ? manualReason : null,
     }),
   );
@@ -33,30 +35,53 @@ export function requirementLines(course: Pick<Course, "prerequisiteWording" | "r
 
 const sameTerm = ", earlier or in the same term";
 
-function describe(rule: PrereqRule): string {
+export type RequirementPart = string | { code: string };
+
+/** Label parts in the same order as requirementLines, retaining structured course references. */
+export function requirementParts(rule: Course["rule"]): RequirementPart[][] {
+  if (!rule) return [];
+  return (rule.kind === "all" ? rule.of : [rule]).map((r) => describe(r));
+}
+
+function join(groups: RequirementPart[][], separator: string): RequirementPart[] {
+  return groups.flatMap((group, index) => (index ? [separator, ...group] : group));
+}
+
+function describe(rule: PrereqRule, shareTerm = false): RequirementPart[] {
   switch (rule.kind) {
-    case "course": {
-      const code = rule.minGrade ? `${rule.code} with a ${rule.minGrade} or better` : rule.code;
-      return rule.concurrent ? code + sameTerm : code;
-    }
+    case "course":
+      return [
+        { code: rule.code },
+        ...(rule.minGrade ? [` with a ${rule.minGrade} or better`] : []),
+        ...(rule.concurrent && !shareTerm ? [sameTerm] : []),
+      ];
     case "exclusion":
-      return `No credit for both ${rule.codes.join(" and ")}`;
+      return [
+        "No credit for both ",
+        ...join(
+          rule.codes.map((code) => [{ code }]),
+          " and ",
+        ),
+      ];
     case "manual":
-      return rule.text;
+      return [rule.text];
     case "all":
     case "oneOf": {
-      const parts = rule.of.map(describe);
-      const [a, b] = parts;
       // Two simple parts read naturally inline; anything bigger becomes a "One of:" list.
       const [x, y] = rule.of;
-      if (x?.kind === "course" && y?.kind === "course" && parts.length === 2) {
+      if (x?.kind === "course" && y?.kind === "course" && rule.of.length === 2) {
         // Two corequisites share one "earlier or in the same term".
-        const both = x.concurrent && y.concurrent;
-        const [p, q] = both ? [a, b].map((t) => t?.slice(0, -sameTerm.length)) : [a, b];
-        return `${p} ${rule.kind === "all" ? "and" : "or"} ${q}${both ? sameTerm : ""}`;
+        const both = Boolean(x.concurrent && y.concurrent);
+        return [
+          ...describe(x, both),
+          rule.kind === "all" ? " and " : " or ",
+          ...describe(y, both),
+          ...(both ? [sameTerm] : []),
+        ];
       }
-      if (parts.length === 1) return a ?? "";
-      return `${rule.kind === "all" ? "All" : "One"} of: ${parts.join("; ")}`;
+      const groups = rule.of.map((r) => describe(r));
+      if (groups.length === 1) return groups[0] ?? [];
+      return [rule.kind === "all" ? "All of: " : "One of: ", ...join(groups, "; ")];
     }
   }
 }

@@ -2,7 +2,13 @@ import type { Course } from "@coursewise/core";
 import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { CourseSearch } from "./CourseSearch.tsx";
+import {
+  buildSearchUrl,
+  CourseSearch,
+  parseFilter,
+  parseSelected,
+  readSearchUrl,
+} from "./CourseSearch.tsx";
 
 const syntheticCourses = fixtures as Course[];
 const synthetic = (code: string): Course => {
@@ -26,9 +32,12 @@ describe("CourseSearch selected-course panel official wording", () => {
 
   test("shows the official wording alongside parsed prerequisite rules", () => {
     const course = synthetic("SYN 301");
-    const html = renderToStaticMarkup(<CourseSearch courses={[course]} formId="course-search" />);
+    const html = renderToStaticMarkup(
+      <CourseSearch courses={[course, synthetic("SYN 201")]} formId="course-search" />,
+    );
 
-    expect(html).toContain("SYN 201 with a C- or better");
+    expect(html).toContain('href="/courses/syn-201"');
+    expect(html.replaceAll(/<[^>]+>/g, "")).toContain("SYN 201 with a C- or better");
     expect(html).toContain("Official wording");
     expect(html).toContain(`“${course.prerequisiteWording}”`);
     expect(html).toContain(
@@ -51,5 +60,45 @@ describe("CourseSearch no-results guidance", () => {
 
     expect(html).toContain("Check the code, or try part of the title.");
     expect(html).not.toMatch(/synthesis|SYN/i);
+  });
+});
+
+describe("CourseSearch navigation URL state", () => {
+  test("omits default filter and empty selection from the URL", () => {
+    expect(buildSearchUrl("/", { query: "", filter: "All", selected: null })).toBe("/");
+    expect(buildSearchUrl("/", { query: "syn 3", filter: "All", selected: null })).toBe(
+      "/?q=syn+3",
+    );
+  });
+
+  test("round-trips query, filter and selected course through URL params", () => {
+    const url = buildSearchUrl("/", {
+      query: "syn",
+      filter: "No prerequisites",
+      selected: "SYN 101",
+    });
+    expect(url).toBe("/?q=syn&filter=no-prerequisites&course=syn-101");
+    const search = url.slice(url.indexOf("?"));
+    expect(readSearchUrl(search, syntheticCourses)).toEqual({
+      query: "syn",
+      filter: "No prerequisites",
+      selected: "SYN 101",
+    });
+  });
+
+  test("parses filter slugs and labels case-insensitively and ignores unknown values", () => {
+    expect(parseFilter("fall")).toBe("Fall");
+    expect(parseFilter("Winter")).toBe("Winter");
+    expect(parseFilter("no-prerequisites")).toBe("No prerequisites");
+    expect(parseFilter("No prerequisites")).toBe("No prerequisites");
+    expect(parseFilter("unknown")).toBe("All");
+    expect(parseFilter(null)).toBe("All");
+  });
+
+  test("parses selected courses by slug or code and ignores missing codes", () => {
+    expect(parseSelected("syn-301", syntheticCourses)).toBe("SYN 301");
+    expect(parseSelected("SYN 301", syntheticCourses)).toBe("SYN 301");
+    expect(parseSelected("syn-999", syntheticCourses)).toBeNull();
+    expect(parseSelected("", syntheticCourses)).toBeNull();
   });
 });

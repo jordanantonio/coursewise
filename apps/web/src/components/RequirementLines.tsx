@@ -1,7 +1,14 @@
-import { type Course, type ResultState, requirementLines, type summarize } from "@coursewise/core";
+import {
+  type Course,
+  type ResultState,
+  requirementLines,
+  requirementParts,
+  type summarize,
+} from "@coursewise/core";
 import checkYourselfIcon from "../icons/status-check-yourself.svg?url";
 import metIcon from "../icons/status-met.svg?url";
 import notMetIcon from "../icons/status-not-met.svg?url";
+import { courseSlug } from "../lib/courses.ts";
 import styles from "./RequirementLines.module.css";
 
 /** A requirement line; state is null when it hasn't been checked against a plan. */
@@ -22,7 +29,18 @@ export const uncheckedLines = (course: Pick<Course, "prerequisiteWording" | "rul
     detail: manual,
   }));
 
-export function RequirementLines({ lines }: { lines: Line[] }) {
+export function RequirementLines({
+  lines,
+  rule,
+  availableCodes,
+  currentCode,
+}: {
+  lines: Line[];
+  rule: Course["rule"];
+  availableCodes: ReadonlySet<string>;
+  currentCode?: string;
+}) {
+  const parts = requirementParts(rule);
   if (lines.length === 0) {
     return (
       <p className={styles.none}>
@@ -33,21 +51,65 @@ export function RequirementLines({ lines }: { lines: Line[] }) {
   }
   return (
     <ul className={styles.lines}>
-      {lines.map((line) => (
-        <li key={line.label} className={styles.line}>
-          {line.state && <Icon svg={icons[line.state]} />}
-          <span className={styles.text}>
-            <span className={styles.label}>{line.label}</span>
-            {line.state && (
-              <span className={styles.detail}>
-                <strong className={styles[line.state]}>{words[line.state]}.</strong> {line.detail}
+      {lines.map((line, index) => {
+        const lineParts = parts[index];
+        return (
+          <li key={line.label} className={styles.line}>
+            {line.state && <Icon svg={icons[line.state]} />}
+            <span className={styles.text}>
+              <span className={styles.label}>
+                {lineParts ? (
+                  <RequirementLabel
+                    parts={lineParts}
+                    availableCodes={availableCodes}
+                    currentCode={currentCode}
+                  />
+                ) : (
+                  line.label
+                )}
               </span>
-            )}
-          </span>
-        </li>
-      ))}
+              {line.state && (
+                <span className={styles.detail}>
+                  <strong className={styles[line.state]}>{words[line.state]}.</strong> {line.detail}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
+}
+
+function RequirementLabel({
+  parts,
+  availableCodes,
+  currentCode,
+}: {
+  parts: ReturnType<typeof requirementParts>[number];
+  availableCodes: ReadonlySet<string>;
+  currentCode?: string | undefined;
+}) {
+  const seen = new Map<string, number>();
+  return parts.map((part) => {
+    if (typeof part === "string") return part;
+    if (part.code === currentCode) return part.code;
+    const count = seen.get(part.code) ?? 0;
+    seen.set(part.code, count + 1);
+    const key = count === 0 ? part.code : `${part.code}-${count}`;
+    if (availableCodes.has(part.code)) {
+      return (
+        <a key={key} className={styles.courseLink} href={`/courses/${courseSlug(part.code)}`}>
+          {part.code}
+        </a>
+      );
+    }
+    return (
+      <span key={key}>
+        {part.code} <span className={styles.missingNote}>(not in this catalogue)</span>
+      </span>
+    );
+  });
 }
 
 const summaryWords = {

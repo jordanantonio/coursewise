@@ -1,4 +1,5 @@
 import { type Course, checkCourse, courseEntry, termLabel } from "@coursewise/core";
+import { useMemo } from "react";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./CoursePlan.module.css";
 import { PlanToggle } from "./PlanToggle.tsx";
@@ -12,15 +13,25 @@ type CourseProps = {
  * Course page heading and requirement lines. Server-rendered without plan results, so the page
  * reads the same with JavaScript off; once hydrated it checks each line against the plan.
  */
-export function CheckedPrerequisites({ course, headingId }: CourseProps & { headingId: string }) {
+export function CheckedPrerequisites({
+  course,
+  headingId,
+  availableCodes,
+}: CourseProps & { headingId: string; availableCodes: string[] }) {
   const [plan] = usePlan(course.calendarYear);
+  const linkedCodes = useMemo(() => new Set(availableCodes), [availableCodes]);
   return (
     <>
       <h2 id={headingId} className={styles.heading}>
         {plan ? "Prerequisites, checked against your plan" : "Prerequisites"}
       </h2>
       <div aria-live="polite">
-        <RequirementLines lines={plan ? checkCourse(course, plan) : uncheckedLines(course)} />
+        <RequirementLines
+          rule={course.rule}
+          currentCode={course.code}
+          availableCodes={linkedCodes}
+          lines={plan ? checkCourse(course, plan) : uncheckedLines(course)}
+        />
       </div>
     </>
   );

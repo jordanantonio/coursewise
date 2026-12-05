@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Course, requirementLines } from "./src/index.ts";
+import { type Course, requirementLines, requirementParts } from "./src/index.ts";
 
 const course = (prerequisiteWording: string | null, rule: Course["rule"]) =>
   ({ prerequisiteWording, rule }) as Course;
@@ -93,4 +93,61 @@ test("corequisites and exclusions read as plain lines that can be checked", () =
     { label: "EXM 130 or EXM 135, earlier or in the same term", manual: null },
     { label: "No credit for both SYN 340 and SYN 210", manual: null },
   ]);
+});
+
+test("requirementParts keeps structured course codes aligned with requirementLines", () => {
+  expect(requirementParts(null)).toEqual([]);
+
+  const rule: NonNullable<Course["rule"]> = {
+    kind: "all",
+    of: [
+      { kind: "course", code: "SYN 201", minGrade: "C-" },
+      {
+        kind: "oneOf",
+        of: [
+          {
+            kind: "all",
+            of: [
+              { kind: "course", code: "SYN 101" },
+              { kind: "course", code: "SYN 102" },
+            ],
+          },
+          { kind: "course", code: "EXM 130" },
+          { kind: "course", code: "EXM 135" },
+        ],
+      },
+      {
+        kind: "oneOf",
+        of: [
+          { kind: "course", code: "EXM 130", concurrent: true },
+          { kind: "course", code: "EXM 135", concurrent: true },
+        ],
+      },
+      { kind: "exclusion", codes: ["SYN 340", "SYN 210"] },
+      { kind: "manual", text: "Consent of the department" },
+    ],
+  };
+
+  const parts = requirementParts(rule);
+  expect(parts).toEqual([
+    [{ code: "SYN 201" }, " with a C- or better"],
+    [
+      "One of: ",
+      { code: "SYN 101" },
+      " and ",
+      { code: "SYN 102" },
+      "; ",
+      { code: "EXM 130" },
+      "; ",
+      { code: "EXM 135" },
+    ],
+    [{ code: "EXM 130" }, " or ", { code: "EXM 135" }, ", earlier or in the same term"],
+    ["No credit for both ", { code: "SYN 340" }, " and ", { code: "SYN 210" }],
+    ["Consent of the department"],
+  ]);
+
+  const joined = parts.map((line) =>
+    line.map((part) => (typeof part === "string" ? part : part.code)).join(""),
+  );
+  expect(joined).toEqual(requirementLines(course("…", rule)).map((line) => line.label));
 });

@@ -128,6 +128,57 @@ for (const width of [320, 375]) {
       );
     });
 
+    test("Courses return-to-search restores query, filter, selection and focus", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.getByRole("searchbox", { name: "Search courses" }).fill("syn");
+      await page.getByRole("button", { name: "Search" }).click();
+      await page
+        .getByRole("group", { name: "Show only" })
+        .getByRole("button", { name: "Fall", exact: true })
+        .click();
+      await page
+        .getByRole("region", { name: /courses? match/ })
+        .getByRole("button", { name: /^SYN 301/ })
+        .click();
+
+      const side = page.getByRole("complementary", { name: "Selected course" });
+      await side.getByRole("link", { name: "SYN 201" }).click();
+      await expect(page).toHaveURL(/\/courses\/syn-201$/);
+      await page.goBack();
+
+      await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("syn");
+      await expect(
+        page
+          .getByRole("group", { name: "Show only" })
+          .getByRole("button", { name: "Fall", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page
+          .getByRole("region", { name: /courses? match/ })
+          .getByRole("button", { name: /^SYN 301/ }),
+      ).toHaveAttribute("aria-current", "true");
+      await expect(side.getByRole("link", { name: "SYN 201" })).toBeFocused();
+      await assertPhoneLayout(
+        page,
+        width,
+        page.getByRole("region", { name: /courses? match/ }),
+        side,
+      );
+
+      await side.getByRole("link", { name: "Full course page" }).click();
+      await expect(page).toHaveURL(/\/courses\/syn-301$/);
+      await page.goBack();
+      await expect(side.getByRole("link", { name: "Full course page" })).toBeFocused();
+      await assertPhoneLayout(
+        page,
+        width,
+        page.getByRole("region", { name: /courses? match/ }),
+        side,
+      );
+    });
+
     test("Courses no-results wraps a long unbroken query with no overflow", async ({ page }) => {
       await page.goto(`/?q=${longQuery}`);
       await assertPhoneLayout(page, width, page.getByRole("region", { name: /^No courses match/ }));
@@ -272,5 +323,87 @@ test.describe("doubled text size (200%) and 641px boundary", () => {
       await assertNoOverflow(page);
       await assertPlanTitlesNotClipped(page);
     });
+
+    test("Courses return-to-search restores state and focus without overflow at 200% text", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.getByRole("searchbox", { name: "Search courses" }).fill("syn");
+      await page.getByRole("button", { name: "Search" }).click();
+      await page
+        .getByRole("group", { name: "Show only" })
+        .getByRole("button", { name: "Fall", exact: true })
+        .click();
+      await page
+        .getByRole("region", { name: /courses? match/ })
+        .getByRole("button", { name: /^SYN 301/ })
+        .click();
+      await doubleTextSize(page);
+      await assertNoOverflow(page);
+
+      const side = page.getByRole("complementary", { name: "Selected course" });
+      await side.getByRole("link", { name: "SYN 201" }).click();
+      await expect(page).toHaveURL(/\/courses\/syn-201$/);
+      await page.goBack();
+      await doubleTextSize(page);
+      await assertNoOverflow(page);
+
+      await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("syn");
+      await expect(
+        page
+          .getByRole("group", { name: "Show only" })
+          .getByRole("button", { name: "Fall", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page
+          .getByRole("region", { name: /courses? match/ })
+          .getByRole("button", { name: /^SYN 301/ }),
+      ).toHaveAttribute("aria-current", "true");
+      await expect(side.getByRole("link", { name: "SYN 201" })).toBeFocused();
+
+      await side.getByRole("link", { name: "Full course page" }).click();
+      await expect(page).toHaveURL(/\/courses\/syn-301$/);
+      await page.goBack();
+      await doubleTextSize(page);
+      await assertNoOverflow(page);
+      await expect(side.getByRole("link", { name: "Full course page" })).toBeFocused();
+    });
+  });
+
+  test("Courses return-to-search works at 200% text on phone (375px)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto("/");
+    await page.getByRole("searchbox", { name: "Search courses" }).fill("syn");
+    await page.getByRole("button", { name: "Search" }).click();
+    await page
+      .getByRole("group", { name: "Show only" })
+      .getByRole("button", { name: "Fall", exact: true })
+      .click();
+    await page
+      .getByRole("region", { name: /courses? match/ })
+      .getByRole("button", { name: /^SYN 301/ })
+      .click();
+    await doubleTextSize(page);
+    await assertNoOverflow(page);
+
+    const side = page.getByRole("complementary", { name: "Selected course" });
+    await side.getByRole("link", { name: "SYN 201" }).click();
+    await expect(page).toHaveURL(/\/courses\/syn-201$/);
+    await page.goBack();
+    await doubleTextSize(page);
+    await assertNoOverflow(page);
+
+    await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveValue("syn");
+    await expect(
+      page
+        .getByRole("group", { name: "Show only" })
+        .getByRole("button", { name: "Fall", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page
+        .getByRole("region", { name: /courses? match/ })
+        .getByRole("button", { name: /^SYN 301/ }),
+    ).toHaveAttribute("aria-current", "true");
+    await expect(side.getByRole("link", { name: "SYN 201" })).toBeFocused();
   });
 });

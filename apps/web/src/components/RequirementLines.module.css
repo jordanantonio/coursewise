@@ -32,6 +32,22 @@
 .label {
   font-size: 17px;
   font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+.courseLink {
+  color: var(--cw-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  border-radius: 2px;
+}
+.courseLink:hover {
+  text-decoration-thickness: 2px;
+}
+.missingNote {
+  font-weight: 400;
+  color: var(--cw-text-2);
 }
 .detail {
   font-size: 15px;
