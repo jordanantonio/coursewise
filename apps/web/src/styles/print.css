@@ -1,0 +1,107 @@
+/* Print-friendly academic sheet styles for /plan, /timetable, and /courses/[code]. */
+@media print {
+  @page {
+    margin: 1.5cm;
+  }
+
+  :root {
+    --cw-bg: #ffffff;
+    --cw-surface: #ffffff;
+    --cw-surface-muted: #ffffff;
+    --cw-row-hover: #ffffff;
+    --cw-ink: #000000;
+    --cw-text-2: #16181d;
+    --cw-text-3: #3a3d45;
+    --cw-link: #000000;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    color: #000000;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+
+  /* Hide site navigation, demo banner, skip links, and interactive chrome. */
+  html body .page header.nav,
+  html body .page .demo,
+  html body .skip-link,
+  html body a[href="#main"],
+  html body main .back,
+  html body footer .footer-links,
+  html body main button,
+  html body main input,
+  html body main select,
+  html body main textarea,
+  html body main fieldset,
+  html body main [role="search"] {
+    display: none;
+  }
+
+  html body .page.page {
+    min-height: auto;
+    padding: 0;
+    gap: 12px;
+  }
+
+  html body .page main {
+    gap: 12px;
+  }
+
+  html body .page main section,
+  html body .page main aside {
+    background: #ffffff;
+    border: 1px solid #16181d;
+    border-radius: 6px;
+    box-shadow: none;
+    padding: 14px 16px;
+    max-width: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  html body .page .title-tile {
+    background: #ffffff;
+    box-shadow: none;
+  }
+
+  html body .page .wording,
+  html body .page [class*="commentCard"],
+  html body .page [class*="policyBox"],
+  html body .page [class*="dayCol"],
+  html body .page [class*="notice"],
+  html body .page [class*="conflictBox"],
+  html body .page [class*="tba"] {
+    background: #ffffff;
+    border: 1px solid #5e6068;
+    box-shadow: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: #000000;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  li,
+  tr,
+  article {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a {
+    color: #000000;
+    text-decoration: none;
+  }
+
+  html body .page footer {
+    border-top: 1px solid #5e6068;
+    padding: 8px 0 0;
+    font-size: 9pt;
+    color: #16181d;
+  }
+}
