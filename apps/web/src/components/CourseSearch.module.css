@@ -205,12 +205,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   height: 46px;
+  box-sizing: border-box;
   border-radius: var(--cw-radius-pill);
   border: 1px solid var(--cw-border);
+  background: var(--cw-surface);
+  color: var(--cw-ink);
+  font-family: inherit;
   text-decoration: none;
   font-size: 15px;
   font-weight: 600;
+  cursor: pointer;
   transition: background-color var(--cw-ease);
 }
 .secondary:hover {

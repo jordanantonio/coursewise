@@ -5,6 +5,7 @@ import { usePlan } from "../lib/plan.ts";
 import styles from "./CourseSearch.module.css";
 import { PlanToggle } from "./PlanToggle.tsx";
 import { CourseStatus, RequirementLines, uncheckedLines } from "./RequirementLines.tsx";
+import { RoadmapModal } from "./RoadmapModal.tsx";
 
 const filters = ["All", "Fall", "Winter", "No prerequisites"] as const;
 export type Filter = (typeof filters)[number];
@@ -250,6 +251,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
   const [selected, setSelected] = useState<string | null>(null);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
   const [pendingFocus, setPendingFocus] = useState<{ target: ReturnFocus } | null>(null);
   const [announcementId, setAnnouncementId] = useState(0);
   const [announcement, setAnnouncement] = useState("");
@@ -257,6 +259,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   const resultsRef = useRef<HTMLUListElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const detailLinkRef = useRef<HTMLAnchorElement>(null);
+  const roadmapButtonRef = useRef<HTMLButtonElement>(null);
   // One calendar year per data file, so every course shares it.
   const [plan, save, storageError] = usePlan(courses[0]?.calendarYear ?? "");
 
@@ -489,9 +492,23 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
             availableCodes={availableCodes}
             course={current}
             detailLinkRef={detailLinkRef}
+            onOpenRoadmap={() => setRoadmapOpen(true)}
             panelRef={panelRef}
             plan={plan}
+            roadmapButtonRef={roadmapButtonRef}
             save={save}
+          />
+        )}
+        {roadmapOpen && current && (
+          <RoadmapModal
+            course={current}
+            courses={courses}
+            plan={plan}
+            onSavePlan={save}
+            onClose={() => {
+              setRoadmapOpen(false);
+              requestAnimationFrame(() => roadmapButtonRef.current?.focus());
+            }}
           />
         )}
       </div>
@@ -558,11 +575,15 @@ function CoursePanel({
   availableCodes,
   panelRef,
   detailLinkRef,
+  roadmapButtonRef,
+  onOpenRoadmap,
 }: PlanProps & {
   course: Course;
   availableCodes: ReadonlySet<string>;
   panelRef: RefObject<HTMLElement | null>;
   detailLinkRef: RefObject<HTMLAnchorElement | null>;
+  roadmapButtonRef: RefObject<HTMLButtonElement | null>;
+  onOpenRoadmap: () => void;
 }) {
   const calendar = `${calendarLabel(course.calendarYear)} calendar`;
   return (
@@ -603,6 +624,14 @@ function CoursePanel({
       >
         Full course page
       </a>
+      <button
+        ref={roadmapButtonRef}
+        type="button"
+        className={styles.secondary}
+        onClick={onOpenRoadmap}
+      >
+        View roadmap
+      </button>
     </aside>
   );
 }

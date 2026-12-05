@@ -8,7 +8,7 @@ import { courses, hasSyntheticCourses } from "../lib/courses.ts";
 
 interface Props {
   title: string;
-  current?: "courses" | "plan" | "timetable" | "about";
+  current?: "courses" | "plan" | "timetable" | "roadmap" | "about";
 }
 
 const { title, current } = Astro.props;
@@ -42,6 +42,9 @@ const takedownUrl =
           </a>
           <a href="/timetable" aria-current={current === "timetable" ? "page" : undefined}>
             Timetable
+          </a>
+          <a href="/roadmap" aria-current={current === "roadmap" ? "page" : undefined}>
+            Roadmap
           </a>
         </nav>
         <span class="calendar">

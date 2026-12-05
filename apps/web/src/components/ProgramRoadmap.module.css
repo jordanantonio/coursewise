@@ -1,0 +1,262 @@
+.tile {
+  background: var(--cw-surface);
+  border-radius: var(--cw-radius-tile);
+  box-sizing: border-box;
+}
+
+.titleTile {
+  padding: 28px 32px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+
+.titleText {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.titleText h1 {
+  margin: 0;
+  font: var(--cw-text-page-title);
+  letter-spacing: -0.015em;
+}
+
+.titleText p {
+  margin: 0;
+  color: var(--cw-text-2);
+}
+
+.modeTabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--cw-radius-pill);
+  background: var(--cw-surface-muted);
+}
+
+.modeTab {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--cw-radius-pill);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cw-text-2);
+  cursor: pointer;
+  transition:
+    background-color var(--cw-ease),
+    color var(--cw-ease);
+}
+
+.modeTab:hover {
+  color: var(--cw-ink);
+}
+
+.modeTabActive {
+  background: var(--cw-ink);
+  color: var(--cw-surface);
+}
+
+.modeTabActive:hover {
+  color: var(--cw-surface);
+}
+
+.main {
+  padding: 24px 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.controlsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font: var(--cw-text-label);
+  color: var(--cw-text-2);
+}
+
+.select {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--cw-radius-row);
+  border: 1px solid var(--cw-border);
+  background: var(--cw-surface);
+  font: inherit;
+  font-size: 15px;
+  color: var(--cw-ink);
+  cursor: pointer;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font: var(--cw-text-small);
+  color: var(--cw-text-2);
+}
+
+.myPrograms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font: var(--cw-text-small);
+  color: var(--cw-text-2);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pill {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: var(--cw-radius-pill);
+  border: 1px solid var(--cw-border);
+  background: var(--cw-surface-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cw-text-2);
+  cursor: pointer;
+  transition:
+    background-color var(--cw-ease),
+    border-color var(--cw-ease),
+    color var(--cw-ease);
+}
+
+.pill:hover {
+  border-color: var(--cw-ink);
+  color: var(--cw-ink);
+}
+
+.pillActive {
+  background: var(--cw-ink);
+  border-color: var(--cw-ink);
+  color: var(--cw-surface);
+}
+
+.pillActive:hover {
+  color: var(--cw-surface);
+}
+
+.notice {
+  padding: 14px 18px;
+  border-radius: var(--cw-radius-row);
+  background: var(--cw-surface-muted);
+  font: var(--cw-text-small);
+  color: var(--cw-text-2);
+}
+
+.roadmapHeading {
+  margin: 0;
+  font: var(--cw-text-tile-title);
+}
+
+.extraSection {
+  padding-top: 14px;
+  border-top: 1px solid var(--cw-divider);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.extraSection h2 {
+  margin: 0;
+  font: var(--cw-text-tile-title);
+}
+
+.extraList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.extraItem {
+  padding: 12px 14px;
+  border-radius: var(--cw-radius-row);
+  background: var(--cw-surface-muted);
+  font: var(--cw-text-small);
+  color: var(--cw-text-2);
+}
+
+.extraItem strong {
+  color: var(--cw-ink);
+}
+
+.source {
+  padding: 14px 18px;
+  border-radius: var(--cw-radius-row);
+  background: var(--cw-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: var(--cw-text-small);
+}
+
+.sourceLabel {
+  font: var(--cw-text-label);
+  color: var(--cw-text-2);
+}
+
+.source a {
+  align-self: flex-start;
+  font-weight: 600;
+  color: var(--cw-link);
+}
+
+.advisory {
+  color: var(--cw-text-3);
+}
+
+@media (max-width: 640px) {
+  .titleTile {
+    padding: 20px 16px;
+  }
+  .main {
+    padding: 20px 16px 24px;
+  }
+}
