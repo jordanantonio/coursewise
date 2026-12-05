@@ -1,0 +1,41 @@
+.week {
+  display: grid;
+  gap: 0 0.3rem;
+  overflow-wrap: anywhere;
+}
+.day,
+.blocks {
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+.day {
+  grid-row: 1 / -1;
+  background: var(--cw-surface-muted);
+  border-radius: var(--cw-radius-row);
+  padding-inline: 0.25rem;
+}
+.day h3 {
+  padding-block: 0.5rem;
+}
+.blocks {
+  grid-row: 2 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.blocks li {
+  border-inline-start: 3px solid var(--cw-ink);
+}
+@container (max-width: 38rem) {
+  .week,
+  .day,
+  .blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .day {
+    padding: 0.75rem;
+  }
+}

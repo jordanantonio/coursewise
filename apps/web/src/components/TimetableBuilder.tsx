@@ -2,21 +2,19 @@ import {
   availableTerms,
   type Course,
   formatSectionMeetings,
-  formatTime,
   generateTimetables,
-  type Meeting,
   type Section,
   type Term,
   termLabel,
   termOrder,
-  type Weekday,
-  weekdays,
 } from "@coursewise/core";
 import { useEffect, useMemo, useState } from "react";
 import { courseSlug } from "../lib/courses.ts";
+import { calendarFile } from "../lib/ics.ts";
 import { usePlan } from "../lib/plan.ts";
 import { icons } from "./RequirementLines.tsx";
 import styles from "./TimetableBuilder.module.css";
+import { TimetableGrid } from "./TimetableGrid.tsx";
 
 const visuallyHidden = {
   position: "absolute",
@@ -27,24 +25,7 @@ const visuallyHidden = {
   whiteSpace: "nowrap",
 } as const;
 
-const dayNames: Record<Weekday, string> = {
-  Mon: "Monday",
-  Tue: "Tuesday",
-  Wed: "Wednesday",
-  Thu: "Thursday",
-  Fri: "Friday",
-  Sat: "Saturday",
-  Sun: "Sunday",
-};
-
-const baseDays: readonly Weekday[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-
 type TimetableCourse = Pick<Course, "code" | "title" | "calendarYear">;
-
-interface DayBlock {
-  section: Section;
-  meeting: Meeting;
-}
 
 /**
  * Timetable builder (/timetable): compares conflict-free schedule options for the courses
@@ -59,8 +40,6 @@ export function TimetableBuilder({
 }) {
   const calendarYear = courses[0]?.calendarYear ?? "";
   const [plan] = usePlan(calendarYear);
-  const byCode = useMemo(() => new Map(courses.map((c) => [c.code, c])), [courses]);
-
   const termChoices = useMemo(() => {
     const map = new Map<number, Term>();
     for (const t of availableTerms(sections)) map.set(termOrder(t), t);
@@ -73,6 +52,7 @@ export function TimetableBuilder({
 
   const [selectedTermOrder, setSelectedTermOrder] = useState<number | null>(null);
   const [pinned, setPinned] = useState<Record<string, string>>({});
+  const [selectedView, setSelectedView] = useState("List");
   const [optionIndex, setOptionIndex] = useState(0);
   const [announcement, setAnnouncement] = useState({ text: "", n: 0 });
   const announce = (text: string) => setAnnouncement(({ n }) => ({ text, n: n + 1 }));
@@ -111,39 +91,6 @@ export function TimetableBuilder({
     result && result.options.length > 0 ? Math.min(optionIndex, result.options.length - 1) : 0;
   const currentOption = result?.options[clampedIndex] ?? null;
   const pinnedCount = Object.keys(pinned).length;
-
-  const visibleDays = useMemo(() => {
-    if (!currentOption) return baseDays;
-    const extras = currentOption.activeDays.filter((d) => !baseDays.includes(d));
-    return extras.length > 0
-      ? weekdays.filter((d) => baseDays.includes(d) || extras.includes(d))
-      : baseDays;
-  }, [currentOption]);
-
-  const blocksByDay = useMemo(() => {
-    const map = new Map<Weekday, DayBlock[]>(visibleDays.map((d) => [d, []]));
-    if (!currentOption) return map;
-    for (const sec of currentOption.sections) {
-      for (const meeting of sec.meetings) {
-        for (const day of meeting.days) {
-          map.get(day)?.push({ section: sec, meeting });
-        }
-      }
-    }
-    for (const list of map.values()) {
-      list.sort(
-        (a, b) =>
-          a.meeting.startMinutes - b.meeting.startMinutes ||
-          a.section.courseCode.localeCompare(b.section.courseCode),
-      );
-    }
-    return map;
-  }, [currentOption, visibleDays]);
-
-  const tbaSections = useMemo(
-    () => currentOption?.sections.filter((s) => s.meetings.length === 0) ?? [],
-    [currentOption],
-  );
 
   const selectTerm = (order: number) => {
     setSelectedTermOrder(order);
@@ -312,79 +259,48 @@ export function TimetableBuilder({
 
             {currentOption && (
               <>
-                <div className={styles.weekGrid}>
-                  {visibleDays.map((day) => {
-                    const blocks = blocksByDay.get(day) ?? [];
-                    return (
-                      <div key={day} className={styles.dayCol}>
-                        <h3 className={styles.dayHeading}>{dayNames[day]}</h3>
-                        {blocks.length === 0 ? (
-                          <p className={styles.dayEmpty}>No classes</p>
-                        ) : (
-                          <ol className={styles.dayList}>
-                            {blocks.map(({ section, meeting }) => {
-                              const course = byCode.get(section.courseCode);
-                              return (
-                                <li
-                                  key={`${section.id}-${meeting.startMinutes}`}
-                                  className={styles.block}
-                                >
-                                  <span className={styles.blockTime}>
-                                    {formatTime(meeting.startMinutes)}–
-                                    {formatTime(meeting.endMinutes)}
-                                  </span>
-                                  {course ? (
-                                    <a
-                                      className={styles.blockCode}
-                                      href={`/courses/${courseSlug(section.courseCode)}`}
-                                    >
-                                      {section.courseCode}
-                                    </a>
-                                  ) : (
-                                    <strong className={styles.blockCode}>
-                                      {section.courseCode}
-                                    </strong>
-                                  )}
-                                  <span className={styles.blockMeta}>
-                                    {section.component} {section.section}
-                                    {meeting.location ? ` · ${meeting.location}` : ""}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ol>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {tbaSections.length > 0 && (
-                  <div className={styles.tba}>
-                    <h3 className={styles.tbaHeading}>Asynchronous / times TBA</h3>
-                    <ul className={styles.tbaList}>
-                      {tbaSections.map((sec) => {
-                        const course = byCode.get(sec.courseCode);
-                        return (
-                          <li key={sec.id}>
-                            {course ? (
-                              <a
-                                className={styles.courseLink}
-                                href={`/courses/${courseSlug(sec.courseCode)}`}
-                              >
-                                {sec.courseCode}
-                              </a>
-                            ) : (
-                              <strong>{sec.courseCode}</strong>
-                            )}{" "}
-                            · {sec.component} {sec.section} (Times TBA / Asynchronous)
-                          </li>
+                <div className={styles.controls}>
+                  <fieldset aria-label="Schedule view" className={styles.pager}>
+                    {["List", "Weekly grid"].map((view) => (
+                      <button
+                        type="button"
+                        key={view}
+                        className={styles.secondary}
+                        aria-pressed={view === selectedView}
+                        onClick={() => setSelectedView(view)}
+                      >
+                        {view}
+                      </button>
+                    ))}
+                  </fieldset>
+                  {currentOption.sections.some((s) => s.meetings.length) && (
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      onClick={() => {
+                        const filename = `coursewise-${activeTerm.season.toLowerCase()}-${activeTerm.year}-option-${clampedIndex + 1}.ics`;
+                        const url = URL.createObjectURL(
+                          new Blob([calendarFile(currentOption, activeTerm, courses, new Date())], {
+                            type: "text/calendar;charset=utf-8",
+                          }),
                         );
-                      })}
-                    </ul>
-                  </div>
-                )}
-
+                        const link = document.createElement("a");
+                        link.href = url;
+                        link.download = filename;
+                        link.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                        announce(`Started downloading ${filename}.`);
+                      }}
+                    >
+                      Download .ics
+                    </button>
+                  )}
+                </div>
+                <TimetableGrid
+                  option={currentOption}
+                  courses={courses}
+                  weekly={selectedView === "Weekly grid"}
+                />
                 <p className={styles.advisory}>
                   Advisory only — verify live seat availability and registration rules in your
                   university's registration system.

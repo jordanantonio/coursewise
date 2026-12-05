@@ -371,3 +371,23 @@
     grid-template-columns: 1fr;
   }
 }
+.main {
+  container-type: inline-size;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.controls button[aria-pressed="true"] {
+  background: var(--cw-ink);
+  color: var(--cw-surface);
+}
+
+.controls fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}

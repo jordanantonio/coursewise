@@ -130,3 +130,43 @@ test("timetable does not overflow at 200% text size on 641px viewport", async ({
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("weekly grid links to courses and exports the active option", async ({ page }) => {
+  await openTimetable(page, fallPlan);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Weekly grid" }).click();
+  const grid = page.getByRole("region", { name: "Weekly schedule" });
+  await expect(grid.getByRole("link", { name: "SYN 101" }).first()).toHaveAttribute(
+    "href",
+    "/courses/syn-101",
+  );
+  await noAxeViolations(page);
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download .ics" }).click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toBe("coursewise-fall-2026-option-2.ics");
+  const stream = await file.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const content = Buffer.concat(chunks).toString();
+  expect(content).toContain("BEGIN:VCALENDAR");
+  expect(content).toContain("BEGIN:VEVENT");
+  await expect(page.getByRole("status")).toContainText(file.suggestedFilename());
+});
+
+for (const width of [320, 375, 641]) {
+  test(`weekly grid fits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openTimetable(page, fallPlan);
+    if (width === 641)
+      await page.addStyleTag({ content: "html {font-size:200%} body {font-size:200%}" });
+    await page.getByRole("button", { name: "Weekly grid" }).click();
+    await expect(page.getByRole("region", { name: "Weekly schedule" })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+    await noAxeViolations(page);
+  });
+}
