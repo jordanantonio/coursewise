@@ -42,7 +42,7 @@ export function TimetableBuilder({
   sections: Section[];
 }) {
   const calendarYear = courses[0]?.calendarYear ?? "";
-  const [plan, save] = usePlan(calendarYear);
+  const [plan, save, storageError] = usePlan(calendarYear);
   const termChoices = useMemo(() => {
     const map = new Map<number, Term>();
     for (const t of availableTerms(sections)) map.set(termOrder(t), t);
@@ -141,6 +141,11 @@ export function TimetableBuilder({
           <p role="status" aria-atomic="true" style={visuallyHidden}>
             {announcement.text && <span key={announcement.n}>{announcement.text}</span>}
           </p>
+          {storageError && (
+            <p role="alert" className={styles.error}>
+              {storageError}
+            </p>
+          )}
         </div>
         {plan && termChoices.length > 0 && activeTerm && (
           <label className={styles.termField} htmlFor="timetable-term">

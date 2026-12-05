@@ -238,7 +238,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
   const panelRef = useRef<HTMLElement>(null);
   const detailLinkRef = useRef<HTMLAnchorElement>(null);
   // One calendar year per data file, so every course shares it.
-  const [plan, save] = usePlan(courses[0]?.calendarYear ?? "");
+  const [plan, save, storageError] = usePlan(courses[0]?.calendarYear ?? "");
 
   const availableCodes = useMemo(() => new Set(courses.map((course) => course.code)), [courses]);
   const found = searchCourses(courses, query);
@@ -425,6 +425,11 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
             ))}
           </fieldset>
         </div>
+        {storageError && (
+          <p role="alert" className={styles.error}>
+            {storageError}
+          </p>
+        )}
         {shown.length > 0 ? (
           <ul ref={resultsRef} className={styles.rows}>
             {shown.map((course) => (

@@ -33,6 +33,12 @@
   gap: 12px;
   margin-bottom: 12px;
 }
+.error {
+  margin: 0 0 12px;
+  max-width: 60ch;
+  font-size: 14px;
+  color: var(--cw-ink);
+}
 .heading {
   margin: 0;
   font: var(--cw-text-tile-title);

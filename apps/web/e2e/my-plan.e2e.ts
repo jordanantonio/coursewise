@@ -380,3 +380,41 @@ test("Needs a look links planned courses and missing prerequisites to their cour
   await issue.getByRole("link", { name: "SYN 201" }).click();
   await expect(page).toHaveURL(/\/courses\/syn-201$/);
 });
+
+test("when browser storage fails on save, edits stay in memory, can be exported, and show an alert", async ({
+  page,
+}) => {
+  await openPlan(page, plan);
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    };
+  });
+
+  await page.getByRole("button", { name: "Move to Fall 2027: SYN 201" }).click();
+
+  await expect(page.getByRole("alert")).toContainText(
+    "Couldn't save your plan to browser storage.",
+  );
+  await expect(page.getByText("Saved in this browser only.")).toHaveCount(0);
+  await expect(shown(page, "4 courses planned. 1 needs a manual check.")).toBeVisible();
+  await expect(byTerm(page).getByRole("heading", { name: /Fall 2027/ })).toBeVisible();
+  await noAxeViolations(page);
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export plan" }).click();
+  const downloaded = await download;
+  const stream = await downloaded.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const exported = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  expect(
+    exported.terms.find((t: { term: { season: string; year: number } }) => t.term.year === 2027),
+  ).toBeDefined();
+  expect(
+    exported.terms.some(
+      (t: { term: { season: string; year: number }; courses: string[] }) =>
+        t.term.season === "Fall" && t.term.year === 2027 && t.courses.includes("SYN 201"),
+    ),
+  ).toBe(true);
+});
