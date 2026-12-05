@@ -62,6 +62,11 @@ export interface ReviewStore {
    * Returns `true` if newly recorded, or `false` if the hash already existed.
    */
   recordDedupeHash(dedupeHash: string, createdAt: string): Promise<boolean>;
+  /**
+   * Optional rollback hook to remove a newly recorded deduplication hash if persisting
+   * the review fails, preventing permanent student lockout after transient storage errors.
+   */
+  deleteDedupeHash?(dedupeHash: string): Promise<void>;
   saveReview(record: StoredReviewRecord): Promise<void>;
   getReview(id: string): Promise<StoredReviewRecord | null>;
   listReviews(filter?: {

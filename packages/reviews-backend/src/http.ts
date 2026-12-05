@@ -3,6 +3,20 @@ import { timingSafeEqual } from "./crypto.ts";
 import type { ReviewsService } from "./service.ts";
 import type { ServiceError } from "./types.ts";
 
+export interface TrustedProxyConfig {
+  /**
+   * Number of trusted reverse-proxy hops appending to `X-Forwarded-For` (defaults to `1`
+   * when `trustedIps` is not provided). With 1 trusted proxy appending the connecting client
+   * IP, the rightmost entry is selected; with 2 proxies, the second-from-right entry is selected.
+   */
+  hops?: number;
+  /**
+   * Explicit list of trusted proxy IP addresses. When provided, `X-Forwarded-For` is walked
+   * from right to left, skipping trusted proxy IPs, and the rightmost untrusted IP is returned.
+   */
+  trustedIps?: readonly string[];
+}
+
 export interface ReviewsHttpHandlerOptions {
   /** URL path prefix. Defaults to `"/api/reviews"`. */
   basePath?: string;
@@ -12,6 +26,12 @@ export interface ReviewsHttpHandlerOptions {
   allowedOrigins?: readonly string[];
   /** Maximum accepted JSON request body size in bytes. Defaults to 16 KiB. */
   maxBodyBytes?: number;
+  /**
+   * Opt-in trusted reverse-proxy configuration for reading `X-Forwarded-For`.
+   * Omit (default) to ignore `X-Forwarded-For` and rely only on `meta.clientIp` or
+   * `cf-connecting-ip`, preventing client IP spoofing.
+   */
+  trustedProxy?: TrustedProxyConfig;
 }
 
 export interface RequestMeta {
@@ -178,15 +198,47 @@ async function readJsonBody(
   return { ok: true, data: parsed as Record<string, unknown> };
 }
 
-function extractClientIp(request: Request, meta?: RequestMeta): string {
-  if (meta?.clientIp) return meta.clientIp;
-  const cfIp = request.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+export function extractClientIp(
+  request: Request,
+  meta?: RequestMeta,
+  trustedProxy?: TrustedProxyConfig,
+): string {
+  const metaIp = meta?.clientIp?.trim();
+  if (metaIp) return metaIp;
+
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  if (trustedProxy) {
+    const forwarded = request.headers.get("x-forwarded-for");
+    if (forwarded) {
+      const entries = forwarded
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0);
+
+      if (entries.length > 0) {
+        if (trustedProxy.trustedIps && trustedProxy.trustedIps.length > 0) {
+          const trustedSet = new Set(
+            trustedProxy.trustedIps.map((ip) => ip.trim()).filter((ip) => ip.length > 0),
+          );
+          for (let i = entries.length - 1; i >= 0; i -= 1) {
+            const candidate = entries[i];
+            if (candidate && !trustedSet.has(candidate)) {
+              return candidate;
+            }
+          }
+          return "unknown";
+        }
+
+        const hops = Math.max(1, Math.floor(trustedProxy.hops ?? 1));
+        const index = Math.max(0, entries.length - hops);
+        const selected = entries[index];
+        if (selected) return selected;
+      }
+    }
   }
+
   return "unknown";
 }
 
@@ -248,7 +300,7 @@ export function createReviewsHandler(
         email: body.data.email,
         courseCode: body.data.courseCode,
         term: body.data.term,
-        clientKey: extractClientIp(request, meta),
+        clientKey: extractClientIp(request, meta, options.trustedProxy),
         ...(typeof body.data.challengeToken === "string"
           ? { challengeToken: body.data.challengeToken }
           : {}),
@@ -268,7 +320,7 @@ export function createReviewsHandler(
       const result = await service.submitReview({
         token,
         review: reviewFields,
-        clientKey: extractClientIp(request, meta),
+        clientKey: extractClientIp(request, meta, options.trustedProxy),
         ...(typeof challengeToken === "string" ? { challengeToken } : {}),
       });
       if (!result.ok) return errorResponse(result.error, headers);

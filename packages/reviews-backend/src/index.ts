@@ -7,6 +7,7 @@ export {
   parseReviewsEnabledFlag,
 } from "./cloudflare.ts";
 export {
+  canonicalizeEmail,
   computeOfferingDedupeHash,
   computeRateLimitKeyHash,
   generateOpaqueToken,
@@ -24,8 +25,10 @@ export {
 } from "./email.ts";
 export {
   createReviewsHandler,
+  extractClientIp,
   type RequestMeta,
   type ReviewsHttpHandlerOptions,
+  type TrustedProxyConfig,
 } from "./http.ts";
 export {
   HttpVerificationMailer,

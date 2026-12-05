@@ -7,9 +7,11 @@ import {
   type CloudflareKvNamespace,
   CloudflareKvRateLimiter,
   CloudflareKvReviewStore,
+  canonicalizeEmail,
   computeOfferingDedupeHash,
   createCloudflareReviewsHandler,
   createReviewsHandler,
+  extractClientIp,
   HttpVerificationMailer,
   InMemoryRateLimiter,
   InMemoryReviewStore,
@@ -150,7 +152,20 @@ describe("institutional email verification and privacy", () => {
     expect(parseInstitutionalEmail("  Student.One@UAlberta.CA ", ["ualberta.ca"])).toEqual({
       ok: true,
       normalized: "student.one@ualberta.ca",
+      canonical: "studentone@ualberta.ca",
       domain: "ualberta.ca",
+    });
+
+    expect(parseInstitutionalEmail("ccid+tag@ualberta.ca", ["ualberta.ca"])).toEqual({
+      ok: true,
+      normalized: "ccid+tag@ualberta.ca",
+      canonical: "ccid@ualberta.ca",
+      domain: "ualberta.ca",
+    });
+
+    expect(parseInstitutionalEmail("+tag@ualberta.ca", ["ualberta.ca"])).toEqual({
+      ok: false,
+      reason: "invalid_format",
     });
 
     expect(parseInstitutionalEmail("student@gmail.com", ["ualberta.ca"])).toEqual({
@@ -319,6 +334,131 @@ describe("HMAC-SHA256 per-offering deduplication", () => {
     expect(h1).toHaveLength(64);
     expect(h1).not.toBe(hDifferentSecret);
     expect(h1).not.toBe(hDifferentTerm);
+  });
+
+  test("canonicalizes +tag subaddressing and dot-aliases for deduplication and rate limiting while preserving delivery address", async () => {
+    expect(canonicalizeEmail("C.C.I.D+coursewise@UAlberta.CA")).toBe("ccid@ualberta.ca");
+    expect(canonicalizeEmail("a.b.c+tag@gmail.com")).toBe("abc@gmail.com");
+    expect(canonicalizeEmail("a.b.c+tag@example.edu")).toBe("a.b.c@example.edu");
+
+    const offering = { season: "Fall" as const, year: 2025 };
+    const hBase = await computeOfferingDedupeHash(
+      TEST_SECRET,
+      "ccid@ualberta.ca",
+      "SYN 301",
+      offering,
+    );
+    const hPlus = await computeOfferingDedupeHash(
+      TEST_SECRET,
+      "ccid+1@ualberta.ca",
+      "SYN 301",
+      offering,
+    );
+    const hDots = await computeOfferingDedupeHash(
+      TEST_SECRET,
+      "c.c.id@ualberta.ca",
+      "SYN 301",
+      offering,
+    );
+    const hBoth = await computeOfferingDedupeHash(
+      TEST_SECRET,
+      "C.CID+second@UAlberta.CA",
+      "SYN 301",
+      offering,
+    );
+    expect(hPlus).toBe(hBase);
+    expect(hDots).toBe(hBase);
+    expect(hBoth).toBe(hBase);
+
+    const { service, mailer } = createTestHarness({
+      submissionsEnabled: true,
+      rateLimit: { verifyPerClientLimit: 10, verifyPerEmailLimit: 3, windowMs: 60_000 },
+    });
+
+    // Submit with a +tag alias: email delivery must still target the validated address.
+    const req1 = await service.requestVerification({
+      email: "ccid+1@ualberta.ca",
+      courseCode: "SYN 301",
+      term: offering,
+      clientKey: "client-a",
+    });
+    expect(req1.ok).toBe(true);
+    expect(mailer?.sent[0]?.to).toBe("ccid+1@ualberta.ca");
+
+    const submit1 = await service.submitReview({
+      token: mailer?.sent[0]?.token ?? "",
+      review: {
+        courseCode: "SYN 301",
+        instructor: "Dr. Alex Rivera",
+        term: offering,
+        ratings: { overall: 5, clarity: 5, workload: 3, assessment: 4 },
+        comment: "First review.",
+      },
+    });
+    expect(submit1.ok).toBe(true);
+
+    // Retry with another +tag alias -> blocked as DUPLICATE_REVIEW
+    const req2 = await service.requestVerification({
+      email: "ccid+2@ualberta.ca",
+      courseCode: "SYN 301",
+      term: offering,
+      clientKey: "client-b",
+    });
+    expect(req2.ok).toBe(true);
+    expect(mailer?.sent[1]?.to).toBe("ccid+2@ualberta.ca");
+    const dupPlus = await service.submitReview({
+      token: mailer?.sent[1]?.token ?? "",
+      review: {
+        courseCode: "SYN 301",
+        instructor: "Dr. Alex Rivera",
+        term: offering,
+        ratings: { overall: 1, clarity: 1, workload: 5, assessment: 1 },
+        comment: "Second attempt with +tag.",
+      },
+    });
+    expect(dupPlus.ok).toBe(false);
+    if (!dupPlus.ok) {
+      expect(dupPlus.error.code).toBe("DUPLICATE_REVIEW");
+      expect(dupPlus.error.status).toBe(409);
+    }
+
+    // Retry with a dot-alias -> also blocked as DUPLICATE_REVIEW
+    const req3 = await service.requestVerification({
+      email: "c.cid@ualberta.ca",
+      courseCode: "SYN 301",
+      term: offering,
+      clientKey: "client-c",
+    });
+    expect(req3.ok).toBe(true);
+    expect(mailer?.sent[2]?.to).toBe("c.cid@ualberta.ca");
+    const dupDot = await service.submitReview({
+      token: mailer?.sent[2]?.token ?? "",
+      review: {
+        courseCode: "SYN 301",
+        instructor: "Dr. Alex Rivera",
+        term: offering,
+        ratings: { overall: 1, clarity: 1, workload: 5, assessment: 1 },
+        comment: "Third attempt with dot alias.",
+      },
+    });
+    expect(dupDot.ok).toBe(false);
+    if (!dupDot.ok) {
+      expect(dupDot.error.code).toBe("DUPLICATE_REVIEW");
+      expect(dupDot.error.status).toBe(409);
+    }
+
+    // 4th verification request via another alias hits the shared per-email rate limit (limit = 3)
+    const req4 = await service.requestVerification({
+      email: "c.c.i.d+spam@ualberta.ca",
+      courseCode: "SYN 301",
+      term: offering,
+      clientKey: "client-d",
+    });
+    expect(req4.ok).toBe(false);
+    if (!req4.ok) {
+      expect(req4.error.code).toBe("RATE_LIMITED");
+      expect(req4.error.status).toBe(429);
+    }
   });
 
   test("blocks duplicate reviews for the same email + course + term while allowing other terms or courses", async () => {
@@ -774,5 +914,194 @@ describe("HTTP handler and Cloudflare adapter", () => {
     );
     expect(submitRes.status).toBe(201);
     expect(kv.dump()).not.toContain("kv.student@ualberta.ca");
+  });
+});
+
+describe("client IP extraction and X-Forwarded-For hardening (#56)", () => {
+  test("ignores spoofable X-Forwarded-For by default and prefers meta.clientIp or cf-connecting-ip", () => {
+    const reqWithXff = new Request("https://coursewise.test/api/reviews/verify/request", {
+      headers: { "x-forwarded-for": "1.2.3.4, 198.51.100.7" },
+    });
+    expect(extractClientIp(reqWithXff)).toBe("unknown");
+
+    const reqWithCf = new Request("https://coursewise.test/api/reviews/verify/request", {
+      headers: {
+        "cf-connecting-ip": " 198.51.100.8 ",
+        "x-forwarded-for": "1.2.3.4",
+      },
+    });
+    expect(extractClientIp(reqWithCf)).toBe("198.51.100.8");
+    expect(extractClientIp(reqWithCf, { clientIp: "203.0.113.5" })).toBe("203.0.113.5");
+  });
+
+  test("uses rightmost untrusted hop when trustedProxy is explicitly configured", () => {
+    const req = new Request("https://coursewise.test/api/reviews/verify/request", {
+      headers: { "x-forwarded-for": "1.2.3.4, 198.51.100.7, 10.0.0.5" },
+    });
+
+    // Single trusted proxy (default hops = 1) selects rightmost entry.
+    expect(extractClientIp(req, undefined, {})).toBe("10.0.0.5");
+    expect(extractClientIp(req, undefined, { hops: 1 })).toBe("10.0.0.5");
+    // Two trusted proxies selects second from right.
+    expect(extractClientIp(req, undefined, { hops: 2 })).toBe("198.51.100.7");
+    // Explicit trusted proxy IP list walks right-to-left skipping trusted proxies.
+    expect(extractClientIp(req, undefined, { trustedIps: ["10.0.0.5"] })).toBe("198.51.100.7");
+    expect(extractClientIp(req, undefined, { trustedIps: ["10.0.0.5", "198.51.100.7"] })).toBe(
+      "1.2.3.4",
+    );
+    // If all hops are trusted proxies, fall back to "unknown".
+    expect(
+      extractClientIp(req, undefined, { trustedIps: ["1.2.3.4", "198.51.100.7", "10.0.0.5"] }),
+    ).toBe("unknown");
+  });
+
+  test("spoofing X-Forwarded-For does not bypass HTTP client rate limits", async () => {
+    const { service } = createTestHarness({
+      submissionsEnabled: true,
+      rateLimit: { verifyPerClientLimit: 2, verifyPerEmailLimit: 10, windowMs: 60_000 },
+    });
+    const defaultHandler = createReviewsHandler(service);
+
+    const makeRequest = (email: string, xff: string) =>
+      defaultHandler(
+        new Request("https://coursewise.test/api/reviews/verify/request", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": xff,
+          },
+          body: JSON.stringify({
+            email,
+            courseCode: "SYN 301",
+            term: { season: "Fall", year: 2025 },
+          }),
+        }),
+      );
+
+    // Without trustedProxy, rotating X-Forwarded-For maps all requests to "unknown" and hits 429.
+    expect((await makeRequest("s1@ualberta.ca", "198.51.100.1")).status).toBe(202);
+    expect((await makeRequest("s2@ualberta.ca", "198.51.100.2")).status).toBe(202);
+    expect((await makeRequest("s3@ualberta.ca", "198.51.100.3")).status).toBe(429);
+
+    // With trustedProxy (hops: 1), rotating the spoofed leftmost entry still rate-limits the
+    // real client IP appended by the trusted proxy.
+    const proxiedHarness = createTestHarness({
+      submissionsEnabled: true,
+      rateLimit: { verifyPerClientLimit: 2, verifyPerEmailLimit: 10, windowMs: 60_000 },
+    });
+    const proxiedHandler = createReviewsHandler(proxiedHarness.service, {
+      trustedProxy: { hops: 1 },
+    });
+
+    const makeProxiedRequest = (email: string, spoofedLeft: string) =>
+      proxiedHandler(
+        new Request("https://coursewise.test/api/reviews/verify/request", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": `${spoofedLeft}, 203.0.113.42`,
+          },
+          body: JSON.stringify({
+            email,
+            courseCode: "SYN 301",
+            term: { season: "Fall", year: 2025 },
+          }),
+        }),
+      );
+
+    expect((await makeProxiedRequest("p1@ualberta.ca", "10.1.1.1")).status).toBe(202);
+    expect((await makeProxiedRequest("p2@ualberta.ca", "10.1.1.2")).status).toBe(202);
+    expect((await makeProxiedRequest("p3@ualberta.ca", "10.1.1.3")).status).toBe(429);
+  });
+});
+
+describe("submitReview failure recovery (#57)", () => {
+  test("rolls back dedupe hash if saveReview throws so student is not permanently locked out", async () => {
+    const baseStore = new InMemoryReviewStore();
+    let shouldFailSave = true;
+    const flakyStore: typeof baseStore = Object.assign(
+      Object.create(InMemoryReviewStore.prototype),
+      {
+        saveVerification: baseStore.saveVerification.bind(baseStore),
+        getVerification: baseStore.getVerification.bind(baseStore),
+        markVerificationUsed: baseStore.markVerificationUsed.bind(baseStore),
+        hasDedupeHash: baseStore.hasDedupeHash.bind(baseStore),
+        recordDedupeHash: baseStore.recordDedupeHash.bind(baseStore),
+        deleteDedupeHash: baseStore.deleteDedupeHash.bind(baseStore),
+        getReview: baseStore.getReview.bind(baseStore),
+        listReviews: baseStore.listReviews.bind(baseStore),
+        updateReview: baseStore.updateReview.bind(baseStore),
+        async saveReview(record: Parameters<InMemoryReviewStore["saveReview"]>[0]) {
+          if (shouldFailSave) {
+            throw new Error("Transient storage outage");
+          }
+          return baseStore.saveReview(record);
+        },
+      },
+    );
+
+    const mailer = new MemoryVerificationMailer();
+    const service = new ReviewsService({
+      submissionsEnabled: true,
+      allowedDomains: ["ualberta.ca"],
+      hmacSecret: TEST_SECRET,
+      store: flakyStore,
+      rateLimiter: new InMemoryRateLimiter(),
+      mailer,
+    });
+
+    const offering = { season: "Fall" as const, year: 2025 };
+    const req1 = await service.requestVerification({
+      email: "retry.student@ualberta.ca",
+      courseCode: "SYN 301",
+      term: offering,
+    });
+    expect(req1.ok).toBe(true);
+    const token1 = mailer.sent[0]?.token ?? "";
+
+    await expect(
+      service.submitReview({
+        token: token1,
+        review: {
+          courseCode: "SYN 301",
+          instructor: "Dr. Alex Rivera",
+          term: offering,
+          ratings: { overall: 5, clarity: 4, workload: 3, assessment: 5 },
+          comment: "First try hits transient storage error.",
+        },
+      }),
+    ).rejects.toThrow("Transient storage outage");
+
+    // Dedupe hash must have been rolled back.
+    const expectedDedupe = await computeOfferingDedupeHash(
+      TEST_SECRET,
+      "retry.student@ualberta.ca",
+      "SYN 301",
+      offering,
+    );
+    expect(await baseStore.hasDedupeHash(expectedDedupe)).toBe(false);
+
+    // Once storage recovers, student can request a new code and submit cleanly.
+    shouldFailSave = false;
+    const req2 = await service.requestVerification({
+      email: "retry.student@ualberta.ca",
+      courseCode: "SYN 301",
+      term: offering,
+    });
+    expect(req2.ok).toBe(true);
+    const token2 = mailer.sent[1]?.token ?? "";
+
+    const retry = await service.submitReview({
+      token: token2,
+      review: {
+        courseCode: "SYN 301",
+        instructor: "Dr. Alex Rivera",
+        term: offering,
+        ratings: { overall: 5, clarity: 4, workload: 3, assessment: 5 },
+        comment: "Retry succeeds after transient outage.",
+      },
+    });
+    expect(retry.ok).toBe(true);
+    expect(await baseStore.hasDedupeHash(expectedDedupe)).toBe(true);
   });
 });
