@@ -1,3 +1,5 @@
+import urllib.error
+
 import pytest
 from coursewise_ualberta.fetch import USER_AGENT, Disallowed, PoliteFetcher
 
@@ -78,3 +80,65 @@ def test_reruns_read_the_cache_instead_of_refetching(tmp_path):
         rerun.get("https://catalogue.example.edu/courses/syn-101") == "<p>SYN 101</p>"
     )
     assert rerun_site.requests == []
+
+
+def test_refresh_refetches_cached_pages_once_per_run(tmp_path):
+    url = "https://catalogue.example.edu/courses/syn-101"
+    make(tmp_path)[0].get(url)
+    PAGES[url] = "<p>SYN 101 v2</p>"
+    try:
+        site, clock = FakeSite(), FakeClock()
+        fetcher = PoliteFetcher(
+            tmp_path / "cache",
+            http_get=site,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+            refresh=True,
+        )
+        assert fetcher.get(url) == "<p>SYN 101 v2</p>"
+        assert fetcher.get(url) == "<p>SYN 101 v2</p>"
+        assert [u for u, _ in site.requests] == [
+            "https://catalogue.example.edu/robots.txt",
+            url,
+        ]
+        assert sum(clock.slept) >= 1.0
+        assert make(tmp_path)[0].get(url) == "<p>SYN 101 v2</p>"  # cache updated
+    finally:
+        PAGES[url] = "<p>SYN 101</p>"
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [urllib.error.URLError("down"), TimeoutError(), "   "],
+    ids=["network", "timeout", "empty"],
+)
+def test_refresh_keeps_the_good_cache_when_the_refetch_fails(tmp_path, failure):
+    url = "https://catalogue.example.edu/courses/syn-101"
+    make(tmp_path)[0].get(url)
+
+    def broken(u, ua):
+        if u.endswith("robots.txt"):
+            return ROBOTS
+        if isinstance(failure, str):
+            return failure
+        raise failure
+
+    fetcher = PoliteFetcher(tmp_path / "cache", http_get=broken, refresh=True)
+    with pytest.raises((OSError, ValueError)):
+        fetcher.get(url)
+    assert make(tmp_path)[0].get(url) == "<p>SYN 101</p>"
+
+
+def test_refresh_never_requests_pages_robots_now_disallows(tmp_path):
+    url = "https://catalogue.example.edu/courses/syn-101"
+    make(tmp_path)[0].get(url)
+    requested = []
+
+    def site(u, ua):
+        requested.append(u)
+        return "User-agent: *\nDisallow: /courses\n"
+
+    fetcher = PoliteFetcher(tmp_path / "cache", http_get=site, refresh=True)
+    with pytest.raises(Disallowed):
+        fetcher.get(url)
+    assert requested == ["https://catalogue.example.edu/robots.txt"]

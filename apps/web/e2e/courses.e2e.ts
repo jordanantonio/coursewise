@@ -16,6 +16,10 @@ test.beforeEach(async ({ page }) => {
 
 test("lists every course before a search", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a course");
+  await expect(page.getByRole("searchbox", { name: "Search courses" })).toHaveAttribute(
+    "placeholder",
+    "Course code or title",
+  );
   await expect(results(page).getByRole("heading", { level: 2 })).toHaveText("12 courses");
   await expect(rowCodes(page)).toHaveText([
     "EXM 130",
@@ -61,7 +65,11 @@ test("an exact code match is selected", async ({ page }) => {
 test("no matches says so and offers ways forward", async ({ page }) => {
   await search(page, "SYN 3O1");
   await expect(page.getByRole("heading", { name: "No courses match “SYN 3O1”" })).toBeVisible();
-  await expect(page.getByText(/try part of the title/)).toBeVisible();
+  const hints = page.getByRole("region", { name: /^No courses match/ }).getByRole("listitem");
+  await expect(hints).toHaveText([
+    "Check the code, or try part of the title.",
+    "The course may not be in this calendar year.",
+  ]);
   await expect(panel(page)).toHaveCount(0);
 });
 

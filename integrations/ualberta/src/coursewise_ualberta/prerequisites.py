@@ -49,7 +49,9 @@ def _sentence(text: str) -> Rule | None:
 
 
 def _requirements(text: str) -> Rule | None:
-    return _group("all", [_clause(part) for part in re.split(r", and |; ", text)])
+    return _group(
+        "all", [_clause(part) for part in re.split(r", and |; (?:and )?", text)]
+    )
 
 
 def _concurrent(rule: Rule) -> Rule:

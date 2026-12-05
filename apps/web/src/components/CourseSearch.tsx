@@ -1,6 +1,6 @@
 import { type Course, checkCourse, type Plan, searchCourses, summarize } from "@coursewise/core";
 import { useEffect, useRef, useState } from "react";
-import { courseFacts, courseSlug } from "../lib/courses.ts";
+import { calendarLabel, courseFacts, courseSlug } from "../lib/courses.ts";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./CourseSearch.module.css";
 import { PlanToggle } from "./PlanToggle.tsx";
@@ -70,7 +70,7 @@ export function CourseSearch({ courses, formId }: { courses: Course[]; formId: s
           No courses match “{query}”
         </h2>
         <ul className={styles.hints}>
-          <li>Check the code, or try part of the title, like “synthesis”.</li>
+          <li>Check the code, or try part of the title.</li>
           <li>The course may not be in this calendar year.</li>
         </ul>
       </section>
@@ -173,6 +173,7 @@ function CourseRow({
 }
 
 function CoursePanel({ course, plan, save }: PlanProps & { course: Course }) {
+  const calendar = `${calendarLabel(course.calendarYear)} calendar`;
   return (
     <aside
       className={`${styles.tile} ${styles.side}`}
@@ -189,6 +190,13 @@ function CoursePanel({ course, plan, save }: PlanProps & { course: Course }) {
           {plan ? "Prerequisites, checked against your plan" : "Prerequisites"}
         </h3>
         <RequirementLines lines={plan ? checkCourse(course, plan) : uncheckedLines(course)} />
+        {course.prerequisiteWording !== null && (
+          <div className={styles.wording}>
+            <span className={styles.wordingLabel}>Official wording</span>
+            <span>“{course.prerequisiteWording}”</span>
+            <a href={course.officialUrls.calendar}>See it in the {calendar}</a>
+          </div>
+        )}
       </div>
       {plan && <PlanToggle course={course} plan={plan} save={save} />}
       <a className={styles.secondary} href={`/courses/${courseSlug(course.code)}`}>

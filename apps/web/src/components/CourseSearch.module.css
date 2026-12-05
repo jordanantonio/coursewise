@@ -110,12 +110,14 @@
   cursor: pointer;
 }
 .code {
-  flex: none;
-  width: 96px;
+  flex: 0 1 auto;
+  min-width: min(6.5em, 100%);
+  max-width: 100%;
   font: var(--cw-text-row-code);
+  overflow-wrap: anywhere;
 }
 .rowText {
-  flex: 1 1 140px;
+  flex: 1 1 min(9em, 100%);
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -123,6 +125,7 @@
 }
 .title {
   font: var(--cw-text-row-title);
+  overflow-wrap: anywhere;
 }
 .terms,
 .facts {
@@ -172,6 +175,26 @@
   font-size: 15px;
   font-weight: 600;
 }
+.wording {
+  margin-top: 4px;
+  padding: 16px 18px;
+  border-radius: var(--cw-radius-row);
+  background: var(--cw-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: break-word;
+}
+.wordingLabel {
+  font: var(--cw-text-label);
+  color: var(--cw-text-2);
+}
+.wording a {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cw-link);
+}
 .secondary {
   display: flex;
   align-items: center;
@@ -204,7 +227,7 @@
     gap: 4px 12px;
   }
   .code {
-    width: auto;
+    min-width: 0;
   }
   .showAll {
     display: inline-flex;
@@ -216,5 +239,14 @@
     font-size: 22px;
     line-height: 1.15;
     overflow-wrap: break-word;
+  }
+  .wording {
+    padding: 14px 16px;
+  }
+  .wording a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding-block: 4px;
   }
 }

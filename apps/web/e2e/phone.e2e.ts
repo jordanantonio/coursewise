@@ -173,6 +173,38 @@ async function assertPlanTitlesNotClipped(page: Page) {
   expect(clipped).toEqual([]);
 }
 
+async function assertCodeColumnLayout(page: Page, expectSingleLine: boolean) {
+  const issues = await page.evaluate((singleLine) => {
+    const problems: string[] = [];
+    for (const code of document.querySelectorAll("[data-code]")) {
+      const sibling = code.nextElementSibling;
+      if (!(code instanceof HTMLElement) || !(sibling instanceof HTMLElement)) continue;
+      const codeRect = code.getBoundingClientRect();
+      const textRect = sibling.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const rangeRect = range.getBoundingClientRect();
+      const lineCount = range.getClientRects().length;
+
+      if (code.scrollWidth > code.clientWidth + 1 || rangeRect.right > codeRect.right + 1) {
+        problems.push(`${code.textContent}: overflows its own box`);
+      }
+      const overlapsHorizontally =
+        rangeRect.right > textRect.left + 1 && rangeRect.left < textRect.right - 1;
+      const overlapsVertically =
+        rangeRect.bottom > textRect.top + 1 && rangeRect.top < textRect.bottom - 1;
+      if (overlapsHorizontally && overlapsVertically) {
+        problems.push(`${code.textContent}: overlaps adjacent title`);
+      }
+      if (singleLine && lineCount > 1) {
+        problems.push(`${code.textContent}: wrapped to ${lineCount} lines`);
+      }
+    }
+    return problems;
+  }, expectSingleLine);
+  expect(issues).toEqual([]);
+}
+
 test.describe("doubled text size (200%) and 641px boundary", () => {
   test("My plan course titles wrap without clipping at 200% text size on phone", async ({
     page,
@@ -182,6 +214,36 @@ test.describe("doubled text size (200%) and 641px boundary", () => {
     await doubleTextSize(page);
     await assertNoOverflow(page);
     await assertPlanTitlesNotClipped(page);
+  });
+
+  test("Courses code column handles long synthetic codes without wrapping or overlap at 200% text", async ({
+    page,
+  }) => {
+    for (const width of [1280, 641, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await expect(page.locator("[data-code]").first()).toBeVisible();
+      await page.evaluate(() => {
+        const codes = document.querySelectorAll("[data-code]");
+        if (codes[0]) codes[0].textContent = "SYNTX 301A";
+        if (codes[1]) codes[1].textContent = "SYNTH 3010A";
+      });
+      await doubleTextSize(page);
+      await assertNoOverflow(page);
+      await assertCodeColumnLayout(page, true);
+    }
+
+    // Even an unusually long synthetic code on the narrowest phone never overflows or overlaps.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/");
+    await expect(page.locator("[data-code]").first()).toBeVisible();
+    await page.evaluate(() => {
+      const code = document.querySelector("[data-code]");
+      if (code) code.textContent = "SYNTHESIS 301A";
+    });
+    await doubleTextSize(page);
+    await assertNoOverflow(page);
+    await assertCodeColumnLayout(page, false);
   });
 
   test.describe("at 641px with doubled text", () => {

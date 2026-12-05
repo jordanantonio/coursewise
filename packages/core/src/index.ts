@@ -2,6 +2,7 @@ export type * from "./course.generated.ts";
 export {
   addCourse,
   checkCourse,
+  courseEntry,
   emptyPlan,
   isPlan,
   moveCourse,

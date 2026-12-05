@@ -35,6 +35,20 @@ EXM = {"kind": "course", "code": "EXM 130"}
     ("wording", "rule"),
     [
         ("Prerequisite: SYN 101.", SYN),
+        (
+            "Prerequisites: SYN 101; and one of EXM 130 or 140.",
+            {
+                "kind": "all",
+                "of": [
+                    SYN,
+                    {
+                        "kind": "oneOf",
+                        "of": [EXM, {"kind": "course", "code": "EXM 140"}],
+                    },
+                ],
+            },
+        ),
+        ("Prerequisites: SYN 101; or EXM 130.", None),
         ("Prerequisites: SYN 101 and EXM 130.", {"kind": "all", "of": [SYN, EXM]}),
         (
             "One of SYN 101, 102, or EXM 130.",

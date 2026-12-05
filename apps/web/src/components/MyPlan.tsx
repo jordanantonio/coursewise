@@ -59,12 +59,31 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
     plannedIn(p)
       .flatMap((code) => {
         const course = byCode.get(code);
-        if (!course) return [];
+        if (!course) {
+          return [
+            {
+              code,
+              title: "",
+              state: "manual" as const,
+              detail:
+                "This course is missing from the loaded catalogue. Check its requirements in the official calendar.",
+              fix: undefined,
+            },
+          ];
+        }
         const results = checkCourse(course, p);
         const state = summarize(results);
         if (state !== "notMet" && state !== "manual") return [];
         const detail = results.filter((r) => r.state === state).map((r) => r.detail);
-        return [{ course, state, detail: detail.join(" "), fix: termOrderFix(p, course) }];
+        return [
+          {
+            code,
+            title: course.title,
+            state,
+            detail: detail.join(" "),
+            fix: termOrderFix(p, course),
+          },
+        ];
       })
       .toSorted((a, b) => (a.state === b.state ? 0 : a.state === "notMet" ? -1 : 1));
   const summaryOf = (p: Plan) => {
@@ -174,16 +193,16 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
               <p className={styles.clear}>Nothing needs a look right now.</p>
             ) : (
               <ul className={styles.issues}>
-                {issues.map(({ course, state, detail, fix }) => {
-                  const term = termOf(plan, course.code);
-                  const fixTerm = fix && termOf(fix, course.code);
+                {issues.map(({ code, title, state, detail, fix }) => {
+                  const term = termOf(plan, code);
+                  const fixTerm = fix && termOf(fix, code);
                   return (
-                    <li key={course.code} className={styles.issue}>
+                    <li key={code} className={styles.issue}>
                       {/* Decorative: the state word follows. */}
                       <img src={icons[state]} alt="" width={16} height={16} />
                       <span className={styles.issueText}>
                         <span className={styles.issueName}>
-                          <strong>{course.code}</strong> <span>{course.title}</span>{" "}
+                          <strong>{code}</strong> <span>{title}</span>{" "}
                           <span className={styles.quiet}>· {term && termLabel(term)}</span>
                         </span>
                         <span className={styles.detail}>
@@ -194,24 +213,21 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                         <button
                           type="button"
                           className={styles.primary}
-                          aria-label={`Move to ${termLabel(fixTerm)}: ${course.code}`}
+                          aria-label={`Move to ${termLabel(fixTerm)}: ${code}`}
                           // The button goes away with the issue: keep focus in the list instead.
                           onClick={() =>
-                            edit(
-                              fix,
-                              "issues-heading",
-                              `${course.code} moved to ${termLabel(fixTerm)}`,
-                            )
+                            edit(fix, "issues-heading", `${code} moved to ${termLabel(fixTerm)}`)
                           }
                         >
                           Move to {termLabel(fixTerm)}
                         </button>
                       ) : (
-                        state === "manual" && (
+                        state === "manual" &&
+                        byCode.has(code) && (
                           <a
                             className={styles.secondary}
-                            href={`/courses/${courseSlug(course.code)}`}
-                            aria-label={`See the rule: ${course.code}`}
+                            href={`/courses/${courseSlug(code)}`}
+                            aria-label={`See the rule: ${code}`}
                           >
                             See the rule
                           </a>
@@ -239,15 +255,22 @@ export function MyPlan({ courses }: { courses: PlanCourse[] }) {
                     const moveId = `move-${courseSlug(code)}`;
                     return (
                       <li key={code} className={styles.rowItem}>
-                        <a className={styles.row} href={`/courses/${courseSlug(code)}`}>
-                          <span className={styles.rowCode}>{code}</span>
-                          <span className={styles.rowTitle}>{course?.title}</span>
-                          {status === "taken" ? (
-                            <span className={styles.done}>Done</span>
-                          ) : (
-                            course && <StatusIcon summary={summarize(checkCourse(course, plan))} />
-                          )}
-                        </a>
+                        {course ? (
+                          <a className={styles.row} href={`/courses/${courseSlug(code)}`}>
+                            <span className={styles.rowCode}>{code}</span>
+                            <span className={styles.rowTitle}>{course.title}</span>
+                            {status === "taken" ? (
+                              <span className={styles.done}>Done</span>
+                            ) : (
+                              <StatusIcon summary={summarize(checkCourse(course, plan))} />
+                            )}
+                          </a>
+                        ) : (
+                          <span className={styles.row}>
+                            <span className={styles.rowCode}>{code}</span>
+                            <span className={styles.rowTitle}>Missing from catalogue</span>
+                          </span>
+                        )}
                         <select
                           id={moveId}
                           className={styles.move}

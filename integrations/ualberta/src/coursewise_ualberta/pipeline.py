@@ -1,9 +1,9 @@
 """Fetch -> extract -> parse -> validate -> write. Run by hand about once per term:
 
-uv run ualberta-fetch [--subjects ACCTG,MATH]
+uv run ualberta-fetch [--subjects ACCTG,MATH [--refresh]]
 
 Hand-written rules in integrations/ualberta/data/fixes.json ({"CODE 101": rule}, git-ignored)
-override the parser for those course codes. Pages are cached in integrations/ualberta/cache/ forever: delete it for a fresh term.
+override the parser for those course codes. Pages are cached in integrations/ualberta/cache/ forever: use --refresh for fresh pages.
 """
 
 import argparse
@@ -12,6 +12,7 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from jsonschema import Draft202012Validator
 
@@ -43,20 +44,82 @@ def run(
     subjects: Iterable[str] | None = None,
     parse: Callable[[str], dict | None] = no_rule,
 ) -> list[dict]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    lock = out_dir / ".import.lock"
+    try:
+        lock.touch(exist_ok=False)
+    except FileExistsError as error:
+        raise RuntimeError(
+            f"Import already locked: {lock}. If an import was interrupted, "
+            "remove the lock after confirming no other import is running."
+        ) from error
+    try:
+        _finish_snapshot(out_dir)
+        return _run(fetcher, out_dir, today=today, subjects=subjects, parse=parse)
+    finally:
+        lock.unlink()
+
+
+def _run(fetcher, out_dir, *, today, subjects, parse):
     schema = json.loads(SCHEMA_PATH.read_text())
     validator = Draft202012Validator(schema)
     fixes = load_fixes(out_dir / "fixes.json", schema)
     wanted = (
-        {s.strip().lower().replace(" ", "_") for s in subjects} if subjects else None
+        {s.strip().upper().replace("_", " ") for s in subjects}
+        if subjects is not None
+        else None
     )
     courses = []
-    for subject_url in catalogue.subject_urls(fetcher.get(f"{SOURCE}/course"), SOURCE):
-        if wanted and subject_url.rsplit("/", 1)[-1] not in wanted:
+    previous = []
+    covered = set()
+    incomplete = set()
+    if wanted is not None and any(
+        (out_dir / name).exists() for name in ("courses.json", "manifest.json")
+    ):
+        previous, covered, incomplete = _previous_snapshot(out_dir, validator)
+
+    index = catalogue.subject_urls(fetcher.get(f"{SOURCE}/course"), SOURCE)
+    available = {_subject(url): url for url in index}
+    if not available:
+        raise ValueError("Catalogue index contains no subjects")
+    if wanted is not None and (not wanted or wanted - available.keys()):
+        raise ValueError(
+            f"Unknown or empty subject selection: {sorted(wanted - available.keys())}"
+        )
+
+    discovered = blocked = invalid = without_undergrad = 0
+    selected = available.keys() if wanted is None else wanted
+    incomplete.difference_update(selected)
+    for subject, subject_url in available.items():
+        if subject not in selected:
             continue
-        for url in catalogue.course_urls(_get(fetcher, subject_url) or "", SOURCE):
+        urls = catalogue.course_urls(_get(fetcher, subject_url) or "", SOURCE)
+        if not urls:
+            incomplete.add(subject)
+            print(f"skipped {subject_url}: no course links available", file=sys.stderr)
+        for url in urls:
+            discovered += 1
             html = _get(fetcher, url)
-            course = html and catalogue.course_page(html, url, CALENDAR_YEAR)
-            if not course:
+            if html is None:
+                incomplete.add(subject)
+                blocked += 1
+                continue
+            if not html.strip():
+                incomplete.add(subject)
+                invalid += 1
+                print(f"skipped {url}: empty course page", file=sys.stderr)
+                continue
+            try:
+                course = catalogue.course_page(html, url, CALENDAR_YEAR)
+            except (KeyError, ValueError) as error:
+                incomplete.add(subject)
+                invalid += 1
+                print(
+                    f"skipped {url}: invalid course metadata ({error})", file=sys.stderr
+                )
+                continue
+            if course is None:
+                without_undergrad += 1
                 continue
             # Parse step (#16/#17): wording -> rule, then the manual fix list wins by code.
             if course["prerequisiteWording"]:
@@ -65,11 +128,27 @@ def run(
                 course["rule"] = fixes[course["code"]]
             errors = [e.message for e in validator.iter_errors(course)]
             if errors:
+                incomplete.add(subject)
+                invalid += 1
                 print(f"skipped {url}: {errors[0]}", file=sys.stderr)
                 continue
             courses.append(course)
 
-    courses.sort(key=lambda c: c["code"])
+    if wanted is None and incomplete and (out_dir / "courses.json").exists():
+        raise ValueError(
+            f"Full crawl incomplete for {sorted(incomplete)}; kept existing snapshot"
+        )
+    written = len(courses)
+    # Replace complete subjects, but keep old records for pages a partial crawl missed.
+    by_code = {
+        c["code"]: c
+        for c in previous
+        if _course_subject(c) not in selected or _course_subject(c) in incomplete
+    }
+    by_code.update((c["code"], c) for c in courses)
+    courses = sorted(by_code.values(), key=lambda c: c["code"])
+    covered.update(selected - incomplete)
+    covered.update(_course_subject(c) for c in courses)
     manifest = {
         "schemaVersion": SCHEMA_VERSION,
         "source": SOURCE,
@@ -77,13 +156,63 @@ def run(
         "fetchedAt": today.isoformat(),
         "reuseTerms": REUSE_TERMS,
         "courseCount": len(courses),
+        "subjects": sorted(covered),
+        "incompleteSubjects": sorted(incomplete),
     }
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "courses.json").write_text(
-        json.dumps(courses, indent=2, ensure_ascii=False)
+    with TemporaryDirectory(dir=out_dir) as staging:
+        staged = Path(staging)
+        (staged / "courses.json").write_text(
+            json.dumps(courses, indent=2, ensure_ascii=False)
+        )
+        (staged / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        staged.rename(out_dir / ".pending-snapshot")
+    _finish_snapshot(out_dir)
+    print(
+        f"Discovered {discovered} course pages: {written} written, "
+        f"{without_undergrad} without undergraduate designation, "
+        f"{blocked} blocked by robots.txt, {invalid} invalid.",
+        file=sys.stderr,
     )
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
     return courses
+
+
+def _finish_snapshot(out_dir: Path) -> None:
+    """Finish publishing a staged pair, including after an interrupted rename."""
+    pending = out_dir / ".pending-snapshot"
+    if pending.exists():
+        for name in ("courses.json", "manifest.json"):
+            staged = pending / name
+            if staged.exists():
+                staged.replace(out_dir / name)
+        pending.rmdir()
+
+
+def _subject(url: str) -> str:
+    return url.rsplit("/", 1)[-1].upper().replace("_", " ")
+
+
+def _course_subject(course: dict) -> str:
+    return _subject(course["officialUrls"]["catalogue"].rsplit("/", 1)[0])
+
+
+def _previous_snapshot(out_dir, validator):
+    manifest = json.loads((out_dir / "manifest.json").read_text())
+    courses = json.loads((out_dir / "courses.json").read_text())
+    if (
+        manifest.get("source") != SOURCE
+        or manifest.get("calendarYear") != CALENDAR_YEAR
+        or manifest.get("schemaVersion") != SCHEMA_VERSION
+        or not isinstance(courses, list)
+        or manifest.get("courseCount") != len(courses)
+    ):
+        raise ValueError("Existing snapshot is incompatible with this subject import")
+    for course in courses:
+        validator.validate(course)
+        if course["calendarYear"] != CALENDAR_YEAR:
+            raise ValueError("Existing course belongs to a different calendar year")
+    subjects = {_course_subject(course) for course in courses}
+    subjects.update(manifest.get("subjects", []))
+    return courses, subjects, set(manifest.get("incompleteSubjects", []))
 
 
 def load_fixes(path: Path, schema: dict) -> dict[str, dict]:
@@ -113,9 +242,14 @@ def main() -> None:
     parser.add_argument(
         "--subjects", help="comma-separated subject codes, e.g. ACCTG,MATH"
     )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="download fresh catalogue pages for this import, including cached pages",
+    )
     args = parser.parse_args()
     courses = run(
-        PoliteFetcher(INTEGRATION / "cache"),
+        PoliteFetcher(INTEGRATION / "cache", refresh=args.refresh),
         INTEGRATION / "data",
         today=date.today(),
         subjects=args.subjects.split(",") if args.subjects else None,
