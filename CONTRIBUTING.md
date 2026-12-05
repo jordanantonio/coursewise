@@ -57,6 +57,8 @@ Node comes from `.nvmrc`. Cloudflare Web Analytics is turned on in the Pages pro
 
 Real course data reaches the site only through a private Cloudflare R2 bucket, never through the repository ([data policy](docs/adr/0003-data-policy.md)). Before building, `pnpm fetch:data` downloads the object `ualberta/courses.json` with the read-only token. It keeps only the public fields (code, title, credits, terms offered, prerequisite wording, parsed rule, official links) and writes them to the git-ignored `integrations/ualberta/data/courses.json`. If the settings are missing, the bundle is gone or the download fails, the build logs why and carries on with the synthetic courses. Only production builds get the token, so preview deploys always show synthetic data.
 
+After courses download successfully, the build checks for optional `ualberta/programs.json`, `ualberta/sections.json`, and `ualberta/reviews.json` objects. Each file must be an array of records matching its core schema. A missing or invalid file is removed from the build data directory. Only approved reviews are written.
+
 Upload (maintainers, about once per term):
 
 1. Run `uv run ualberta-fetch` and check the result locally with `pnpm dev`.
@@ -66,6 +68,7 @@ Upload (maintainers, about once per term):
 Takedown (within 48 hours of a university objection):
 
 1. Delete `ualberta/courses.json` from the bucket (dashboard, or `pnpm dlx wrangler r2 object delete <bucket>/ualberta/courses.json --remote`).
+   Delete any optional program, section, and review objects for the university as well.
 2. Retry the latest production deployment. The build log shows `Data bundle: R2 answered 404, building with synthetic data.` and the site shows the demo banner again.
 3. In the Pages project's Deployments list, delete every older deployment built with real data, so no deployment URL or rollback still serves it.
 4. Record the takedown on the tracking issue. The integration goes back to local-only use until the objection is resolved.
