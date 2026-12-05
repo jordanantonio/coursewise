@@ -1,0 +1,17 @@
+{
+  "name": "@coursewise/reviews-backend",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@coursewise/core": "workspace:*"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
+  }
+}

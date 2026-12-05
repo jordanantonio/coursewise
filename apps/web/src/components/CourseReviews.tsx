@@ -8,13 +8,21 @@ import {
   termLabel,
 } from "@coursewise/core";
 import { useId, useMemo, useState } from "react";
+import {
+  DISABLED_REVIEW_SUBMISSION_CONFIG,
+  type ReviewSubmissionConfig,
+} from "../lib/review-submission-config.ts";
 import styles from "./CourseReviews.module.css";
+import { ReviewSubmissionForm } from "./ReviewSubmissionForm.tsx";
 
 interface Props {
   courseCode: string;
   reviews: CourseReview[];
   headingId?: string;
   isSynthetic?: boolean;
+  submissionConfig?: ReviewSubmissionConfig;
+  suggestedInstructors?: string[];
+  initialFormOpen?: boolean;
 }
 
 const dimensionLabels: Record<RatingDimension, string> = {
@@ -29,15 +37,31 @@ export function CourseReviews({
   reviews,
   headingId = "reviews-heading",
   isSynthetic = false,
+  submissionConfig = DISABLED_REVIEW_SUBMISSION_CONFIG,
+  suggestedInstructors = [],
+  initialFormOpen = false,
 }: Props) {
   const [selectedInstructor, setSelectedInstructor] = useState("");
   const [selectedTermKey, setSelectedTermKey] = useState("");
+  const [showSubmissionForm, setShowSubmissionForm] = useState(initialFormOpen);
   const instructorSelectId = useId();
   const termSelectId = useId();
+  const formPanelId = useId();
 
   const allSummary = useMemo(
     () => summarizeCourseReviews(reviews, courseCode),
     [reviews, courseCode],
+  );
+
+  const instructorSuggestions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...suggestedInstructors,
+          ...allSummary.instructors.map((item) => item.instructor),
+        ]),
+      ].toSorted((a, b) => a.localeCompare(b)),
+    [suggestedInstructors, allSummary.instructors],
   );
 
   const selectedTerm: Term | undefined = useMemo(
@@ -62,7 +86,20 @@ export function CourseReviews({
   return (
     <section className={styles.tile} aria-labelledby={headingId}>
       <div className={styles.head}>
-        <h2 id={headingId}>Student reviews</h2>
+        <div className={styles.headTitle}>
+          <h2 id={headingId}>Student reviews</h2>
+          {submissionConfig.enabled && (
+            <button
+              type="button"
+              className={styles.writeButton}
+              aria-expanded={showSubmissionForm}
+              aria-controls={formPanelId}
+              onClick={() => setShowSubmissionForm((open) => !open)}
+            >
+              {showSubmissionForm ? "Hide review form" : "Write a review"}
+            </button>
+          )}
+        </div>
         {summary.unfilteredCount > 0 && (
           <div className={styles.controls}>
             <div className={styles.field}>
@@ -104,6 +141,18 @@ export function CourseReviews({
           </div>
         )}
       </div>
+
+      {submissionConfig.enabled && showSubmissionForm && (
+        <div id={formPanelId}>
+          <ReviewSubmissionForm
+            courseCode={courseCode}
+            apiBaseUrl={submissionConfig.apiBaseUrl}
+            allowedDomain={submissionConfig.allowedDomain}
+            suggestedInstructors={instructorSuggestions}
+            onCancel={() => setShowSubmissionForm(false)}
+          />
+        </div>
+      )}
 
       {summary.unfilteredCount === 0 ? (
         <p className={styles.quiet}>No student reviews yet for this course.</p>
@@ -186,8 +235,10 @@ export function CourseReviews({
         <span className={styles.policyLabel}>About student reviews</span>
         <p className={styles.policyText}>
           Submitted by verified students with reviewer names hidden. Written comments are moderated
-          before publishing. Live submissions stay closed until the moderation policy and legal and
-          privacy review are complete.
+          before publishing.{" "}
+          {submissionConfig.enabled
+            ? "Coursewise is independent and not affiliated with the University of Alberta."
+            : "Live submissions stay closed until the moderation policy and legal and privacy review are complete."}
           {isSynthetic ? " Showing synthetic example reviews for this demo." : ""}
         </p>
       </div>
