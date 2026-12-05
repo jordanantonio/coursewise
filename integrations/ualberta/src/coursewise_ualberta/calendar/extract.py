@@ -1,0 +1,110 @@
+"""Extract source blocks without dropping unknown markup, qualifiers, or linked policies."""
+
+from urllib.parse import urlsplit
+
+from bs4 import Comment, NavigableString, Tag
+
+from .rules import normalize
+from .source import program_types
+
+
+def extract(snapshot, program, courses):
+    issues, blocks, seen = [], [], set()
+
+    def visit(url, ancestors):
+        if url in ancestors:
+            issues.append(f"Circular policy reference: {url}")
+            return
+        if url in seen:
+            return
+        seen.add(url)
+        page = snapshot.page(url)
+        body = page.select_one("main, td.block_content")
+        if body is None:
+            raise ValueError(f"{url}: missing content")
+        headings = []
+        ordinal = 0
+
+        def emit(rule, text):
+            nonlocal ordinal
+            ordinal += 1
+            block = dict(
+                rule=rule,
+                text=text,
+                source=url,
+                block=ordinal,
+                headings=[title for _, title in headings],
+            )
+            blocks.append(block)
+            from .rules import walk
+
+            for node in walk(rule):
+                if node["kind"] == "manual":
+                    issues.append(f"{url} block {ordinal}: {node['reason']}: {text}")
+                if node["kind"] == "course" and node["code"] not in courses:
+                    issues.append(
+                        f"{url} block {ordinal}: unknown course {node['code']}"
+                    )
+
+        def parse(el):
+            if isinstance(el, Comment):
+                return
+            if isinstance(el, NavigableString):
+                if text := str(el).strip():
+                    emit(normalize(text), text)
+                return
+            if not isinstance(el, Tag) or el.name in {"script", "style"}:
+                return
+            text = " ".join(el.stripped_strings)
+            if not text:
+                return
+            if el.name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                level = int(el.name[1])
+                while headings and headings[-1][0] >= level:
+                    headings.pop()
+                headings.append((level, text))
+                emit({"kind": "heading"}, text)
+            elif el.name in {"main", "td", "section", "div", "article", "ul", "ol"}:
+                for child in el.children:
+                    parse(child)
+            else:
+                rule = normalize(text)
+                # Only explicit unconditional references inherit rules. Other links retain context.
+                links = list(snapshot.links(el, url))
+                if (
+                    len(links) == 1
+                    and text
+                    == f"Complete all requirements in {links[0][0].get_text(' ', strip=True)}."
+                ):
+                    target = links[0][1]
+                    if snapshot.same_edition(target) and urlsplit(target).path.endswith(
+                        ("/content.php", "/preview_program.php")
+                    ):
+                        emit({"kind": "reference", "url": target}, text)
+                        visit(target, ancestors | {url})
+                        return
+                if links and rule["kind"] == "manual":
+                    rule["links"] = [target for _, target in links]
+                if any("recommend" in title.lower() for _, title in headings):
+                    rule = {"kind": "recommended", "children": [rule]}
+                emit(rule, text)
+
+        start = len(blocks)
+        parse(body)
+        if not any(
+            b["source"] == url and b["rule"]["kind"] != "heading"
+            for b in blocks[start:]
+        ):
+            issues.append(f"{url}: no requirement content")
+
+    visit(program["url"], set())
+    if not program["faculty"]:
+        issues.append("Missing faculty")
+    return dict(
+        program=program,
+        types=program_types(program["title"]),
+        year=snapshot.year,
+        reuseTerms=snapshot.terms,
+        blocks=blocks,
+        issues=issues,
+    )
