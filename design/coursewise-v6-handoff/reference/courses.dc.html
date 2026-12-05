@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Courses: coursewise</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E9E7DF;font-variant-numeric:tabular-nums}
+a{color:#16181D}a:hover{color:#0F66B0}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #16181D;outline-offset:3px}
+::selection{background:#E8C7AB;color:#16181D}
+input{caret-color:#0F66B0}
+.pill,.add,.row,.btn{transition:background-color .15s ease-out,color .15s ease-out}
+.pill[aria-pressed="false"]:hover{background:#E9E7DF !important}
+.row:hover{background:#F7F6F2}
+.add[aria-pressed="false"]:hover{background:#16181D !important;color:#FFFFFF !important}
+.dbtn:hover{background:#2C2F36 !important}
+.wbtn:hover{background:#E9E7DF !important}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 960px; background: #E9E7DF; color: #16181D; font-family: 'Jost', system-ui, sans-serif; font-size: 16px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+
+<header style="background: #FFFFFF; border-radius: 12px; height: 52px; padding: 0 12px 0 20px; display: flex; align-items: center; gap: 16px">
+<a href="SearchV6.dc.html" aria-label="coursewise home" style="font-size: 20px; font-weight: 500; letter-spacing: -0.02em; text-decoration: none; flex: 1 1 0">coursewise</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; font-size: 15px; font-weight: 500">
+<a href="SearchV6.dc.html" aria-current="page" style="text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; padding: 0 12px; min-height: 40px; display: flex; align-items: center">Courses</a>
+<a href="PlannerV6.dc.html" style="text-decoration: none; padding: 0 12px; min-height: 40px; display: flex; align-items: center; gap: 6px">My plan <span style="font-size: 12px; font-weight: 600; background: #16181D; color: #FFFFFF; border-radius: 999px; padding: 0 7px; line-height: 18px">{{ planCount }}</span></a>
+</nav>
+<span style="flex: 1 1 0; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; color: #3A3D45">UAlberta · <button type="button" class="wbtn" style="font: inherit; font-size: 13px; font-weight: 500; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D5D1C6; background: #FFFFFF; color: #16181D; cursor: pointer">2026–27 calendar</button></span>
+</header>
+
+<section style="border-radius: 12px; background: #FFFFFF; padding: 24px 32px 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.015em">Find a course</h1>
+</div>
+<form role="search" style="width: 100%; max-width: 980px; box-sizing: border-box; text-align: left; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 6px 0 20px; border-radius: 999px; background: #F4F2EC">
+<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" stroke="#16181D" stroke-width="1.8" fill="none"></circle><path d="M12.5 12.5l4 4" stroke="#16181D" stroke-width="1.8" stroke-linecap="round"></path></svg>
+<label for="q6" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search courses</label>
+<input id="q6" type="search" value="syn 3" placeholder="Course code or title, like SYN 301" style="flex: 1; min-width: 0; font: inherit; font-size: 17px; border: 0; background: transparent; color: #16181D; padding: 0">
+<button type="submit" class="dbtn" style="font: inherit; font-size: 15px; font-weight: 600; height: 42px; padding: 0 22px; border: 0; border-radius: 999px; background: #16181D; color: #FFFFFF; cursor: pointer">Search</button>
+</form>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+
+<section aria-labelledby="res6-h" style="flex: 999 1 560px; min-width: 0; border-radius: 12px; background: #FFFFFF; padding: 24px 32px 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px">
+<h2 id="res6-h" style="margin: 0; font-size: 20px; font-weight: 500">{{ count }} courses match “syn 3”</h2>
+<div role="group" aria-label="Show only" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ pills }}" as="p" hint-placeholder-count="4">
+<button type="button" class="pill" aria-pressed="{{ p.on }}" onClick="{{ p.pick }}" style="font: inherit; font-size: 14px; font-weight: 500; height: 34px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer; {{ p.style }}">{{ p.label }}</button>
+</sc-for>
+</div>
+</div>
+<ul style="list-style: none; margin: 0 -8px; padding: 0">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="7">
+<li class="row" style="display: flex; align-items: center; gap: 16px; padding: 12px 8px; border-top: 1px solid #EFEDE7; border-radius: 10px; {{ r.rowStyle }}">
+<button type="button" onClick="{{ r.open }}" aria-current="{{ r.current }}" style="flex: 1; min-width: 0; font: inherit; text-align: left; border: 0; background: transparent; padding: 0; color: #16181D; cursor: pointer; display: flex; align-items: center; gap: 16px">
+<span style="flex: none; width: 96px; font-size: 18px; font-weight: 600">{{ r.code }}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 500">{{ r.title }}</span><span style="font-size: 14px; color: #3A3D45">{{ r.terms }}</span></span>
+<span style="flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: {{ r.color }}">
+<sc-if value="{{ r.isMet }}" hint-placeholder-val="{{ true }}"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#0E6B53"></circle><path d="M4.6 8.2l2.3 2.3 4.6-4.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+<sc-if value="{{ r.isNot }}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#B42318"></rect><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ r.isManual }}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.6L15.4 8 8 15.4 0.6 8z" fill="#5A3FB5"></path><circle cx="7.4" cy="7.4" r="2.3" stroke="#fff" stroke-width="1.5" fill="none"></circle><path d="M9.1 9.1l1.8 1.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"></path></svg></sc-if>
+{{ r.fit }}</span>
+</button>
+<button type="button" class="add" onClick="{{ r.toggle }}" aria-pressed="{{ r.added }}" aria-label="{{ r.aria }}" style="flex: none; font: inherit; font-size: 14px; font-weight: 600; height: 38px; min-width: 88px; padding: 0 14px; border-radius: 999px; cursor: pointer; {{ r.addStyle }}">{{ r.addText }}</button>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 0 16px">Nothing matches that filter. <button type="button" onClick="{{ reset }}" style="font: inherit; font-weight: 600; border: 0; background: transparent; padding: 0; text-decoration: underline; cursor: pointer; color: #16181D">Show all</button></p></sc-if>
+</section>
+
+<sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Selected course" aria-live="polite" style="flex: 1 1 360px; max-width: 440px; border-radius: 12px; background: #FFFFFF; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 600; color: #3A3D45">{{ sel.code }}</span>
+<h2 style="margin: 0; font-size: 26px; font-weight: 500; line-height: 1.1">{{ sel.title }}</h2>
+<span style="font-size: 14px; color: #3A3D45; margin-top: 4px">3 credits · {{ sel.terms }}</span>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<h3 style="margin: 0 0 6px; font-size: 15px; font-weight: 600">Prerequisites, checked against your plan</h3>
+<sc-for list="{{ sel.reqs }}" as="q" hint-placeholder-count="2">
+<div style="display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #EFEDE7">
+<span style="flex: none; margin-top: 2px">
+<sc-if value="{{ q.isMet }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#0E6B53"></circle><path d="M4.6 8.2l2.3 2.3 4.6-4.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+<sc-if value="{{ q.isNot }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#B42318"></rect><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ q.isManual }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.6L15.4 8 8 15.4 0.6 8z" fill="#5A3FB5"></path><circle cx="7.4" cy="7.4" r="2.3" stroke="#fff" stroke-width="1.5" fill="none"></circle><path d="M9.1 9.1l1.8 1.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"></path></svg></sc-if>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{ q.label }}</span><span style="font-size: 14px; line-height: 1.45; color: #3A3D45"><span style="font-weight: 600; color: {{ q.color }}">{{ q.state }}.</span> {{ q.detail }}</span></span>
+</div>
+</sc-for>
+<sc-if value="{{ sel.none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 0; border-top: 1px solid #EFEDE7; font-size: 14px; color: #3A3D45">No prerequisites listed in the 2026–27 calendar.</p></sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" onClick="{{ sel.toggle }}" class="btn" style="font: inherit; font-size: 15px; font-weight: 600; height: 46px; border-radius: 999px; cursor: pointer; {{ sel.btnStyle }}">{{ sel.btnText }}</button>
+<a href="CourseV6.dc.html" class="wbtn" style="display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 999px; border: 1px solid #D5D1C6; text-decoration: none; font-size: 15px; font-weight: 600">Full course page</a>
+</div>
+</aside>
+</sc-if>
+</div>
+
+<footer style="padding: 16px 8px 8px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: #3A3D45">
+<span style="font-weight: 500; color: #16181D">coursewise</span>
+<span>Independent and open source. Not affiliated with the University of Alberta.</span>
+<span>Advisory only: confirm with the <a href="#">official calendar</a>.</span>
+<a href="#" style="margin-left: auto">Data concerns or takedown</a>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { f: 'All', sel: 'SYN 301', plan: ['SYN 301', 'SYN 350', 'SYN 399'] };
+}
+renderVals() {
+const st = this.state;
+const M = 'met', N = 'not', X = 'manual';
+const all = [
+{ code: 'SYN 301', title: 'Applied Synthesis', terms: ['Fall', 'Winter'], reqs: [
+{ s: X, label: 'SYN 201, C- or better', detail: 'It’s in your plan for Fall 2026. We can’t see grades.' },
+{ s: M, label: 'EXM 130 or EXM 135', detail: 'You took EXM 130 in Winter 2026.' } ] },
+{ code: 'SYN 302', title: 'Synthesis Methods', terms: ['Fall'], reqs: [
+{ s: M, label: 'SYN 201', detail: 'In your plan for Fall 2026.' } ] },
+{ code: 'SYN 305', title: 'Systems in Practice', terms: ['Winter'], reqs: [
+{ s: M, label: 'SYN 201, or department consent', detail: 'SYN 201 is in your plan, so consent isn’t needed.' } ] },
+{ code: 'SYN 310', title: 'Modelling Workshop', terms: ['Fall', 'Winter'], reqs: [
+{ s: M, label: 'SYN 204', detail: 'In your plan for Fall 2026.' },
+{ s: M, label: 'EXM 130', detail: 'You took it in Winter 2026.' } ] },
+{ code: 'SYN 330', title: 'Field Study', terms: ['Spring'], reqs: [] },
+{ code: 'SYN 350', title: 'Advanced Synthesis', terms: ['Winter'], reqs: [
+{ s: N, label: 'SYN 301', detail: 'Both are in Winter 2027. SYN 301 has to come first.' },
+{ s: M, label: 'SYN 204', detail: 'In your plan for Fall 2026.' } ] },
+{ code: 'SYN 399', title: 'Independent Project', terms: ['Fall', 'Winter'], reqs: [
+{ s: X, label: 'Department consent', detail: 'Only the department can give this.' } ] }
+];
+const color = { met: '#0B5A45', not: '#9A1F14', manual: '#47309A' };
+const word = { met: 'Met', not: 'Not met', manual: 'Check yourself' };
+const worst = (rs) => rs.some((r) => r.s === N) ? N : rs.some((r) => r.s === X) ? X : M;
+const fitText = { met: 'All met', not: 'Not met', manual: 'Check yourself' };
+const togPlan = (code) => () => this.setState({ plan: st.plan.includes(code) ? st.plan.filter((x) => x !== code) : st.plan.concat([code]) });
+const shown = all.filter((c) => st.f === 'All' || (st.f === 'No prerequisites' ? !c.reqs.length : c.terms.includes(st.f)));
+const s = all.find((c) => c.code === st.sel);
+const inPlan = s ? st.plan.includes(s.code) : false;
+return {
+planCount: 2 + st.plan.length, count: shown.length, empty: shown.length === 0,
+reset: () => this.setState({ f: 'All' }),
+pills: ['All', 'Fall', 'Winter', 'No prerequisites'].map((v) => ({ label: v, on: st.f === v, pick: () => this.setState({ f: v }), style: st.f === v ? 'background: #16181D; color: #FFFFFF' : 'background: #F4F2EC; color: #16181D' })),
+rows: shown.map((c) => {
+const added = st.plan.includes(c.code);
+const w = worst(c.reqs);
+const cur = c.code === st.sel;
+return {
+code: c.code, title: c.title, terms: c.terms.join(', '), added, current: cur ? 'true' : 'false',
+fit: c.reqs.length ? fitText[w] : 'None needed', color: color[w], isMet: w === M, isNot: w === N, isManual: w === X,
+rowStyle: cur ? 'background: #F4F2EC' : '',
+open: () => this.setState({ sel: c.code }),
+addText: added ? 'In plan' : '+ Add',
+aria: (added ? 'Remove ' : 'Add ') + c.code + (added ? ' from' : ' to') + ' my plan',
+addStyle: added ? 'background: #E9E7DF; color: #16181D; border: 1px solid #E9E7DF' : 'background: #FFFFFF; color: #16181D; border: 1px solid #16181D',
+toggle: togPlan(c.code)
+};
+}),
+hasSel: !!s,
+sel: s ? {
+code: s.code, title: s.title, terms: 'Offered ' + s.terms.join(' and '), none: !s.reqs.length,
+btnText: inPlan ? 'Remove from my plan' : 'Add to my plan',
+btnStyle: inPlan ? 'background: #F4F2EC; color: #16181D; border: 0' : 'background: #16181D; color: #FFFFFF; border: 0',
+toggle: togPlan(s.code),
+reqs: s.reqs.map((q) => ({ label: q.label, detail: q.detail, state: word[q.s], color: color[q.s], isMet: q.s === M, isNot: q.s === N, isManual: q.s === X }))
+} : { reqs: [] }
+};
+}
+}
+</script>
+</body>
+</html>
