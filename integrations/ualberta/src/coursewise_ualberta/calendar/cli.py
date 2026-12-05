@@ -97,6 +97,14 @@ def run(args):
             try:
                 doc = extract(snap, p, courses)
                 digest, _ = revision(doc)
+                if old and old["digest"] and args.command == "preview":
+                    row = db.execute(
+                        "SELECT document FROM candidate WHERE year=? AND program_id=? AND digest=?",
+                        (*key, old["digest"]),
+                    ).fetchone()
+                    previous = json.loads(row[0])
+                else:
+                    previous = None
                 if writable:
                     stage(db, doc)
                 report["programs"][p["id"]] = {
@@ -110,6 +118,9 @@ def run(args):
                     "status": "review" if doc["issues"] else "ready",
                     "review": doc["issues"],
                 }
+                if args.command == "preview" and (not old or old["digest"] != digest):
+                    report["programs"][p["id"]]["before"] = previous
+                    report["programs"][p["id"]]["after"] = doc
             except (OSError, KeyError, ValueError) as error:
                 if writable:
                     with db:

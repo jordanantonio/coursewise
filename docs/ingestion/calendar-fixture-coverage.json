@@ -1,0 +1,46 @@
+{
+  "year": "2026-27",
+  "source": "https://calendar.example.edu/content.php?catoid=69&navoid=10",
+  "coverage": "snapshot only",
+  "discovered": 5,
+  "discoveryIssues": [],
+  "programs": {
+    "1": {
+      "title": "Computing Science Major",
+      "digest": "f554faa51be9dd67007bbb846bda1ddf6bdb80f79c9fd6618a411dfe4201f77b",
+      "change": "new",
+      "status": "ready",
+      "review": []
+    },
+    "2": {
+      "title": "Psychology Honors Minor",
+      "digest": "552251cca596ff5c981aea8cd973360db00bea8ecc4abf8028a07bb81ef607e8",
+      "change": "new",
+      "status": "ready",
+      "review": []
+    },
+    "3": {
+      "title": "Combined Bachelor of Engineering Specialization",
+      "digest": "38a3a8a09e207800a14e0743c96cfa412bf9dbfaadb7035d24b759a953ce504d",
+      "change": "new",
+      "status": "ready",
+      "review": []
+    },
+    "4": {
+      "title": "Bachelor of Business Concentration",
+      "digest": "495bb9d564a7e6f8fa0018716a94386f75310b04e3bb9f895a427750784da521",
+      "change": "new",
+      "status": "ready",
+      "review": []
+    },
+    "5": {
+      "title": "Bachelor of Nursing",
+      "digest": "96fdb4d02ba1373ad9882636cd8dfe98a4321f4c2d5d8b108a11b74255bd62cb",
+      "change": "new",
+      "status": "review",
+      "review": [
+        "https://calendar.example.edu/preview_program.php?catoid=69&poid=5 block 4: Unrecognized or qualified wording: Clinical placements require individual approval."
+      ]
+    }
+  }
+}

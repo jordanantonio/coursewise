@@ -60,6 +60,7 @@ def stage(db, document):
 
 def approve(db, year, program, digest):
     with db:
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT document FROM candidate JOIN inventory USING(year,program_id,digest) WHERE year=? AND program_id=? AND digest=?",
             (year, program, digest),
