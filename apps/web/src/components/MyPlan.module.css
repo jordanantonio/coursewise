@@ -182,11 +182,13 @@
 .row {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 6px 8px;
   border-radius: 8px;
   text-decoration: none;
   transition: background-color var(--cw-ease);
@@ -200,13 +202,11 @@
   font-weight: 600;
 }
 .rowTitle {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   font-size: 14px;
   color: var(--cw-text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .add {
   display: inline-flex;
@@ -259,8 +259,10 @@ button.add {
   .main,
   .side {
     flex-basis: 100%;
-    max-width: none;
     padding: 20px 16px 16px;
+  }
+  .side {
+    max-width: none;
   }
   .issue {
     gap: 10px 12px;

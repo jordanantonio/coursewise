@@ -88,11 +88,13 @@ const takedownUrl =
   .nav {
     background: var(--cw-surface);
     border-radius: var(--cw-radius-tile);
-    height: var(--cw-nav-height);
-    padding: 0 12px 0 20px;
+    box-sizing: border-box;
+    min-height: var(--cw-nav-height);
+    padding: 6px 12px 6px 20px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
+    gap: 4px 16px;
   }
   .wordmark {
     flex: 1 1 0;
@@ -103,6 +105,7 @@ const takedownUrl =
   }
   nav {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     font-size: 15px;
     font-weight: 500;
@@ -192,9 +195,6 @@ const takedownUrl =
       padding: 10px 16px;
     }
     .nav {
-      height: auto;
-      min-height: var(--cw-nav-height);
-      flex-wrap: wrap;
       justify-content: space-between;
       padding: 10px 16px;
       gap: 4px 12px;
@@ -206,7 +206,6 @@ const takedownUrl =
       align-items: center;
     }
     nav {
-      flex-wrap: wrap;
       margin-inline: -8px;
     }
     nav a {
@@ -237,8 +236,6 @@ const takedownUrl =
     }
     .takedown {
       margin-left: 0;
-      display: inline-flex;
-      align-items: center;
       min-height: 24px;
     }
   }

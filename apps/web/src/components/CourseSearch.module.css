@@ -36,6 +36,7 @@
 .heading {
   margin: 0;
   font: var(--cw-text-tile-title);
+  overflow-wrap: anywhere;
 }
 .pills {
   border: 0;
@@ -190,8 +191,10 @@
   .main,
   .side {
     flex-basis: 100%;
-    max-width: none;
     padding: 20px 16px 16px;
+  }
+  .side {
+    max-width: none;
   }
   .row {
     padding-bottom: 6px;
