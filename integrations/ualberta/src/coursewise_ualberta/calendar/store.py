@@ -5,6 +5,7 @@ import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def now():
@@ -38,6 +39,15 @@ def stage(db, document):
     digest, payload = revision(document)
     key = (document["year"], document["program"]["id"])
     with db:
+        existing = db.execute(
+            "SELECT document FROM candidate WHERE year=? LIMIT 1", (key[0],)
+        ).fetchone()
+        if (
+            existing
+            and urlsplit(json.loads(existing[0])["program"]["url"]).netloc
+            != urlsplit(document["program"]["url"]).netloc
+        ):
+            raise ValueError("Use a separate database for each snapshot origin")
         db.execute(
             "INSERT OR IGNORE INTO candidate VALUES (?,?,?,?,?)",
             (*key, digest, now(), payload),
@@ -74,9 +84,35 @@ def latest(db, year):
 
 def changes(before, after, aliases):
     # Edition-specific poids can change. Only reviewed correspondences establish continuity.
-    paired = {aliases.get(key, key): doc for key, doc in before.items()}
-    if len(paired) != len(before):
-        raise ValueError("Ambiguous cross-year program mapping")
+    def identity(doc):
+        return doc["program"]["title"], doc["program"]["faculty"]
+
+    paired = {}
+    for key, doc in before.items():
+        if key in aliases:
+            target = aliases[key]
+            if target not in after:
+                raise ValueError(f"Unknown target program in mapping: {target}")
+        else:
+            matches = [
+                other
+                for other, value in after.items()
+                if identity(value) == identity(doc)
+            ]
+            if len(matches) > 1:
+                raise ValueError(
+                    f"Ambiguous program identity for {key}; supply --aliases"
+                )
+            target = matches[0] if matches else None
+        if target is not None:
+            if target in paired:
+                raise ValueError("Ambiguous cross-year program mapping")
+            paired[target] = doc
+    removed = [
+        key
+        for key, doc in before.items()
+        if not any(doc is value for value in paired.values())
+    ]
 
     def content(doc):
         return [
@@ -88,7 +124,7 @@ def changes(before, after, aliases):
 
     return {
         "added": sorted(after.keys() - paired.keys()),
-        "removed": sorted(paired.keys() - after.keys()),
+        "removed": sorted(removed),
         "changed": [
             key
             for key in sorted(after.keys() & paired.keys())

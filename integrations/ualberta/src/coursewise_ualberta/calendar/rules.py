@@ -16,9 +16,33 @@ def normalize(text):
     substitution = re.fullmatch(rf"({CODE}) may be substituted for ({CODE})", clause)
     if substitution:
         return {
-            "kind": "any",
-            "children": [normalize(substitution[2]), normalize(substitution[1])],
+            "kind": "substitution",
+            "original": substitution[2],
+            "alternative": substitution[1],
         }
+    # An explicit substitution within a named mandatory clause can be applied directly.
+    alternate = re.fullmatch(
+        rf"Complete ({CODE}) or its approved substitute ({CODE})", clause
+    )
+    if alternate:
+        return {
+            "kind": "any",
+            "children": [normalize(alternate[1]), normalize(alternate[2])],
+        }
+    elective = re.fullmatch(r"Complete (\d+) units of unrestricted electives", clause)
+    if elective:
+        return {"kind": "units", "minUnits": int(elective[1]), "from": {"minLevel": 0}}
+    level = re.fullmatch(
+        r"Complete (no more than |at least )?(\d+) units (?:from|at) (\d+)-level( or higher)? courses",
+        clause,
+    )
+    if level:
+        selector = {"minLevel": int(level[3])}
+        if not level[4]:
+            selector["maxLevel"] = int(level[3]) + 99
+        if level[1] == "no more than ":
+            return {"kind": "cap", "maxUnits": int(level[2]), "from": selector}
+        return {"kind": "units", "minUnits": int(level[2]), "from": selector}
     conditional = re.fullmatch(r"If (.+?), (complete .+)", clause)
     if conditional:
         return {

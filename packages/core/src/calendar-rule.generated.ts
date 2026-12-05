@@ -90,6 +90,11 @@ export type CalendarRule =
       kind: "manual";
       reason: string;
       links?: string[];
+    }
+  | {
+      kind: "substitution";
+      original: string;
+      alternative: string;
     };
 
 /**

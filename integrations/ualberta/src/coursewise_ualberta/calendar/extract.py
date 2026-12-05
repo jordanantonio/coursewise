@@ -51,6 +51,11 @@ def extract(snapshot, program, courses):
                     if node["kind"] == "course"
                     else node.get("from", {}).get("excludeCourses", [])
                 )
+                if node["kind"] == "substitution":
+                    issues.append(
+                        f"{url} block {ordinal}: bind substitution to its governing requirement"
+                    )
+                    referenced = [node["original"], node["alternative"]]
                 for code in set(referenced) - courses:
                     issues.append(f"{url} block {ordinal}: unknown course {code}")
 

@@ -19,6 +19,7 @@ export function evaluateCalendarRule(rule: CalendarRule, facts: DegreeFacts): Ou
       case "heading":
       case "recommended":
         return "inapplicable";
+      case "substitution":
       case "manual":
         return "review";
       case "course":

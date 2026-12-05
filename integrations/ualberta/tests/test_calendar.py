@@ -151,3 +151,48 @@ def test_transport_retries_transient_failures_only(monkeypatch, tmp_path):
     monkeypatch.setattr(transport.fetcher, "get", denied)
     with pytest.raises(acquire.AccessStopped):
         transport.read(snap.base)
+
+
+def test_year_diff_uses_program_identity(sample):
+    other = {k: dict(v) for k, v in sample.items()}
+    other["27"] = other.pop("1")
+    other["1"] = dict(
+        other.pop("5"), program=sample["5"]["program"] | {"title": "New nursing degree"}
+    )
+    diff = changes(sample, other, {})
+    assert diff == {"added": ["1"], "removed": ["5"], "changed": []}
+    assert changes(sample, other, {"5": "1"})["changed"] == ["1"]
+
+
+def test_partial_index_keeps_failed_program(tmp_path, monkeypatch, capsys):
+    import shutil
+    import sys
+
+    from coursewise_ualberta.calendar.cli import main
+
+    root = tmp_path / "snapshot"
+    shutil.copytree(FIX / "calendar", root)
+    (root / "2.html").unlink()
+    args = [
+        "ualberta-calendar",
+        "scrape",
+        "--snapshot",
+        str(root / "snapshot.json"),
+        "--db",
+        str(tmp_path / "db"),
+        "--courses",
+        str(FIX / "courses.json"),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit):
+        main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["discovered"] == 5 and report["programs"]["2"]["status"] == "failed"
+    shutil.copyfile(FIX / "calendar/2.html", root / "2.html")
+    args[1] = "retry"
+    main()
+    report = json.loads(capsys.readouterr().out)
+    assert (
+        list(report["programs"]) == ["2"]
+        and report["programs"]["2"]["status"] == "ready"
+    )

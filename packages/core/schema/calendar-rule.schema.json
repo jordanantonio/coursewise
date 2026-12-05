@@ -247,6 +247,24 @@
           }
         }
       }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "original", "alternative"],
+      "properties": {
+        "kind": {
+          "const": "substitution"
+        },
+        "original": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alternative": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   ]
 }
