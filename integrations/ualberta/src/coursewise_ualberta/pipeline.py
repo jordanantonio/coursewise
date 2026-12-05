@@ -8,6 +8,7 @@ After writing, prints prerequisite course codes missing from the dataset (no ext
 """
 
 import argparse
+import inspect
 import json
 import sys
 from collections.abc import Callable, Iterable
@@ -43,7 +44,8 @@ def run(
     *,
     today: date,
     subjects: Iterable[str] | None = None,
-    parse: Callable[[str], dict | None] = no_rule,
+    parse: Callable[..., dict | None] = no_rule,
+    follow_missing: bool = False,
 ) -> list[dict]:
     out_dir.mkdir(parents=True, exist_ok=True)
     lock = out_dir / ".import.lock"
@@ -56,12 +58,28 @@ def run(
         ) from error
     try:
         _finish_snapshot(out_dir)
-        return _run(fetcher, out_dir, today=today, subjects=subjects, parse=parse)
+        return _run(
+            fetcher,
+            out_dir,
+            today=today,
+            subjects=subjects,
+            parse=parse,
+            follow_missing=follow_missing,
+        )
     finally:
         lock.unlink()
 
 
-def _run(fetcher, out_dir, *, today, subjects, parse):
+def _call_parse(
+    parse: Callable[..., dict | None], wording: str, subject: str
+) -> dict | None:
+    params = inspect.signature(parse).parameters
+    if "subject" in params:
+        return parse(wording, subject=subject)
+    return parse(wording)
+
+
+def _run(fetcher, out_dir, *, today, subjects, parse, follow_missing=False):
     schema = json.loads(SCHEMA_PATH.read_text())
     validator = Draft202012Validator(schema)
     fixes = load_fixes(out_dir / "fixes.json", schema)
@@ -89,51 +107,85 @@ def _run(fetcher, out_dir, *, today, subjects, parse):
         )
 
     discovered = blocked = invalid = without_undergrad = 0
-    selected = available.keys() if wanted is None else wanted
-    incomplete.difference_update(selected)
-    for subject, subject_url in available.items():
-        if subject not in selected:
-            continue
-        urls = catalogue.course_urls(_get(fetcher, subject_url) or "", SOURCE)
-        if not urls:
-            incomplete.add(subject)
-            print(f"skipped {subject_url}: no course links available", file=sys.stderr)
-        for url in urls:
-            discovered += 1
-            html = _get(fetcher, url)
-            if html is None:
-                incomplete.add(subject)
-                blocked += 1
+    selected = set(available.keys()) if wanted is None else set(wanted)
+    queue = [s for s in available if s in selected]
+    processed: set[str] = set()
+
+    def crawl_queue() -> None:
+        nonlocal discovered, blocked, invalid, without_undergrad
+        while queue:
+            subject = queue.pop(0)
+            if subject in processed:
                 continue
-            if not html.strip():
+            processed.add(subject)
+            incomplete.discard(subject)
+            subject_url = available[subject]
+            urls = catalogue.course_urls(_get(fetcher, subject_url) or "", SOURCE)
+            if not urls:
                 incomplete.add(subject)
-                invalid += 1
-                print(f"skipped {url}: empty course page", file=sys.stderr)
-                continue
-            try:
-                course = catalogue.course_page(html, url, CALENDAR_YEAR)
-            except (KeyError, ValueError) as error:
-                incomplete.add(subject)
-                invalid += 1
                 print(
-                    f"skipped {url}: invalid course metadata ({error})", file=sys.stderr
+                    f"skipped {subject_url}: no course links available",
+                    file=sys.stderr,
                 )
-                continue
-            if course is None:
-                without_undergrad += 1
-                continue
-            # Parse step (#16/#17): wording -> rule, then the manual fix list wins by code.
-            if course["prerequisiteWording"]:
-                course["rule"] = parse(course["prerequisiteWording"])
-            if course["code"] in fixes:
-                course["rule"] = fixes[course["code"]]
-            errors = [e.message for e in validator.iter_errors(course)]
-            if errors:
-                incomplete.add(subject)
-                invalid += 1
-                print(f"skipped {url}: {errors[0]}", file=sys.stderr)
-                continue
-            courses.append(course)
+            for url in urls:
+                discovered += 1
+                html = _get(fetcher, url)
+                if html is None:
+                    incomplete.add(subject)
+                    blocked += 1
+                    continue
+                if not html.strip():
+                    incomplete.add(subject)
+                    invalid += 1
+                    print(f"skipped {url}: empty course page", file=sys.stderr)
+                    continue
+                try:
+                    course = catalogue.course_page(html, url, CALENDAR_YEAR)
+                except (KeyError, ValueError) as error:
+                    incomplete.add(subject)
+                    invalid += 1
+                    print(
+                        f"skipped {url}: invalid course metadata ({error})",
+                        file=sys.stderr,
+                    )
+                    continue
+                if course is None:
+                    without_undergrad += 1
+                    continue
+                # Parse step (#16/#17): wording -> rule, then the manual fix list wins by code.
+                if course["prerequisiteWording"]:
+                    course["rule"] = _call_parse(
+                        parse, course["prerequisiteWording"], subject
+                    )
+                if course["code"] in fixes:
+                    course["rule"] = fixes[course["code"]]
+                errors = [e.message for e in validator.iter_errors(course)]
+                if errors:
+                    incomplete.add(subject)
+                    invalid += 1
+                    print(f"skipped {url}: {errors[0]}", file=sys.stderr)
+                    continue
+                courses.append(course)
+
+    crawl_queue()
+    while follow_missing and wanted is not None:
+        merged_so_far = {
+            c["code"]: c
+            for c in previous
+            if _course_subject(c) not in selected or _course_subject(c) in incomplete
+        }
+        merged_so_far.update((c["code"], c) for c in courses)
+        known_subjects = (covered | selected) - incomplete
+        unloaded, loaded_missing = cross_refs.missing_references(
+            list(merged_so_far.values()), known_subjects
+        )
+        retryable = set(unloaded) | (set(loaded_missing) & incomplete)
+        next_subjects = sorted((retryable & set(available)) - selected)
+        if not next_subjects:
+            break
+        selected.update(next_subjects)
+        queue.extend(next_subjects)
+        crawl_queue()
 
     if wanted is None and incomplete and (out_dir / "courses.json").exists():
         raise ValueError(
@@ -248,6 +300,11 @@ def main() -> None:
         action="store_true",
         help="download fresh catalogue pages for this import, including cached pages",
     )
+    parser.add_argument(
+        "--follow-missing",
+        action="store_true",
+        help="also fetch unloaded subjects referenced by parsed prerequisites",
+    )
     args = parser.parse_args()
     courses = run(
         PoliteFetcher(INTEGRATION / "data/cache", refresh=args.refresh),
@@ -255,6 +312,7 @@ def main() -> None:
         today=date.today(),
         subjects=args.subjects.split(",") if args.subjects else None,
         parse=parse_prerequisite,
+        follow_missing=args.follow_missing,
     )
     print(f"wrote {len(courses)} courses to {INTEGRATION / 'data'}")
     manifest = json.loads((INTEGRATION / "data/manifest.json").read_text())

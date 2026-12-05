@@ -189,3 +189,158 @@ def test_catalogue_sections_keep_term_and_meetings_together(capsys):
         {"days": ["Tue", "Thu"], "startMinutes": 690, "endMinutes": 740}
     ]
     assert "Skipped SYN 101 Winter 2031" in capsys.readouterr().err
+
+
+def test_catalogue_sections_parse_multi_slot_rows_and_combined_components():
+    from coursewise_ualberta.schedules import sections_from_page
+
+    course = {
+        "code": "SYN 201",
+        "officialUrls": {"catalogue": "https://courses.example.edu/syn"},
+        "calendarYear": "2030-31",
+    }
+    rows = """
+    <tr>
+      <td data-card-title="Section">LAB/LECTURE A1<br>(201)</td>
+      <td data-card-title="Class times">
+        <div class="row">2030-09-01 - 2030-12-01 (MWF) 09:00 - 09:50 2030-09-01 - 2030-12-01 (R) 13:00 - 13:50</div>
+      </td>
+    </tr>
+    <tr>
+      <td data-card-title="Section">IND D01<br>(202)</td>
+      <td data-card-title="Class times">
+        <div class="row">2030-09-01 - 2030-12-01</div>
+      </td>
+    </tr>
+    """
+    html = (
+        '<meta name="ua__cat_course" content="SYN 201">'
+        f'<div><h2 id="fall">Fall Term 2030</h2><table><tbody>{rows}</tbody></table></div>'
+    )
+    lec, ind = sections_from_page(course, html)
+    assert lec["component"] == "LEC"
+    assert lec["meetings"] == [
+        {"days": ["Mon", "Wed", "Fri"], "startMinutes": 540, "endMinutes": 590},
+        {"days": ["Thu"], "startMinutes": 780, "endMinutes": 830},
+    ]
+    assert ind["component"] == "SEM"
+    assert ind["meetings"] == []
+
+
+def test_calendar_csv_supports_total_units_and_subject_level_selectors(tmp_path):
+    from csv import writer
+
+    source = tmp_path / "degree.csv"
+    with source.open("w", newline="") as file:
+        rows = writer(file)
+        rows.writerow(
+            [
+                "id",
+                "calendarYear",
+                "title",
+                "officialUrl",
+                "wording",
+                "allocation",
+                "totalUnits",
+                "groupId",
+                "kind",
+                "label",
+                "units",
+                "courses",
+                "subjects",
+                "minLevel",
+                "maxLevel",
+                "excludeCourses",
+                "text",
+            ]
+        )
+        meta = [
+            "example/bsc-syn",
+            "2030-31",
+            "BSc Synthetic Major",
+            "https://calendar.example.edu/bsc-syn",
+            "120 units overall",
+            "exclusive",
+            "120",
+        ]
+        rows.writerow(
+            meta
+            + [
+                "senior",
+                "units",
+                "Senior SYN",
+                "18",
+                "",
+                "SYN|EXM",
+                "300",
+                "499",
+                "SYN 399",
+                "",
+            ]
+        )
+        rows.writerow(
+            meta
+            + [
+                "junior-cap",
+                "cap",
+                "Junior cap",
+                "42",
+                "",
+                "",
+                "100",
+                "199",
+                "",
+                "",
+            ]
+        )
+    (program,) = import_programs(source, tmp_path / "out")
+    assert program["totalUnits"] == 120.0
+    assert program["groups"][0]["from"] == {
+        "subjects": ["SYN", "EXM"],
+        "minLevel": 300,
+        "maxLevel": 499,
+        "excludeCourses": ["SYN 399"],
+    }
+    assert program["groups"][1]["from"] == {"minLevel": 100, "maxLevel": 199}
+
+
+def test_calendar_csv_reports_reader_line_number_on_invalid_row(tmp_path):
+    from csv import writer
+
+    source = tmp_path / "bad.csv"
+    with source.open("w", newline="") as file:
+        rows = writer(file)
+        rows.writerow(
+            [
+                "id",
+                "calendarYear",
+                "title",
+                "officialUrl",
+                "wording",
+                "allocation",
+                "groupId",
+                "kind",
+                "label",
+                "units",
+                "courses",
+                "text",
+            ]
+        )
+        rows.writerow(
+            [
+                "example/bad",
+                "2030-31",
+                "Bad",
+                "https://calendar.example.edu/bad",
+                "Bad",
+                "exclusive",
+                "g1",
+                "bogus",
+                "Bogus",
+                "",
+                "",
+                "",
+            ]
+        )
+    with pytest.raises(InvalidRecords, match="line 2: unknown group kind"):
+        import_programs(source, tmp_path / "out")

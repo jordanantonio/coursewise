@@ -47,9 +47,19 @@ def _calendar_rows(source):
                         "allocation",
                     )
                 }
+                raw_total = (row.get("totalUnits") or "").strip()
+                if raw_total:
+                    total_units = float(raw_total)
+                    if not math.isfinite(total_units) or total_units < 0:
+                        raise ValueError(
+                            "totalUnits must be a non-negative finite number"
+                        )
+                    meta["totalUnits"] = total_units
                 key = meta["id"], meta["calendarYear"]
                 program = programs.setdefault(key, meta | {"groups": []})
-                if any(program[k] != v for k, v in meta.items()):
+                if any(program.get(k) != v for k, v in meta.items()) or (
+                    "totalUnits" in program and "totalUnits" not in meta
+                ):
                     raise ValueError("inconsistent program metadata")
                 group = {field: row[field].strip() for field in ("kind", "label")}
                 group["id"] = row["groupId"].strip()
@@ -58,7 +68,11 @@ def _calendar_rows(source):
                 if group["kind"] == "manual":
                     group["text"] = row["text"].strip()
                 else:
-                    codes = [c.strip() for c in row["courses"].split("|") if c.strip()]
+                    codes = [
+                        c.strip()
+                        for c in (row.get("courses") or "").split("|")
+                        if c.strip()
+                    ]
                     if group["kind"] == "all":
                         group["courses"] = codes
                     elif group["kind"] in ("cap", "units"):
@@ -68,7 +82,32 @@ def _calendar_rows(source):
                         group["maxUnits" if group["kind"] == "cap" else "minUnits"] = (
                             units
                         )
-                        group["from"] = {"courses": codes}
+                        selector: dict = {}
+                        if codes:
+                            selector["courses"] = codes
+                        subjects = [
+                            s.strip()
+                            for s in (row.get("subjects") or "").split("|")
+                            if s.strip()
+                        ]
+                        if subjects:
+                            selector["subjects"] = subjects
+                        for level_field in ("minLevel", "maxLevel"):
+                            raw_level = (row.get(level_field) or "").strip()
+                            if raw_level:
+                                selector[level_field] = int(raw_level)
+                        exclude = [
+                            c.strip()
+                            for c in (row.get("excludeCourses") or "").split("|")
+                            if c.strip()
+                        ]
+                        if exclude:
+                            selector["excludeCourses"] = exclude
+                        if not selector:
+                            raise ValueError(
+                                "units/cap group needs courses, subjects, or level bounds"
+                            )
+                        group["from"] = selector
                     else:
                         raise ValueError("unknown group kind")
                 program["groups"].append(group)
