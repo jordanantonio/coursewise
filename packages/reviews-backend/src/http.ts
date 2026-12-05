@@ -218,7 +218,7 @@ export function extractClientIp(
         .filter((entry) => entry.length > 0);
 
       if (entries.length > 0) {
-        if (trustedProxy.trustedIps && trustedProxy.trustedIps.length > 0) {
+        if (trustedProxy.trustedIps !== undefined) {
           const trustedSet = new Set(
             trustedProxy.trustedIps.map((ip) => ip.trim()).filter((ip) => ip.length > 0),
           );

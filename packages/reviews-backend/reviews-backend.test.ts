@@ -1021,6 +1021,8 @@ describe("client IP extraction and X-Forwarded-For hardening (#56)", () => {
     expect(extractClientIp(req, undefined, { trustedIps: ["10.0.0.5", "198.51.100.7"] })).toBe(
       "1.2.3.4",
     );
+    // An empty trustedIps list preserves trustedIps semantics (rightmost untrusted address) over hops.
+    expect(extractClientIp(req, undefined, { trustedIps: [], hops: 2 })).toBe("10.0.0.5");
     // If all hops are trusted proxies, fall back to "unknown".
     expect(
       extractClientIp(req, undefined, { trustedIps: ["1.2.3.4", "198.51.100.7", "10.0.0.5"] }),
