@@ -39,7 +39,7 @@ export function CheckedPrerequisites({
 
 /** Course page title tile: where the course is in the plan, and the Add/Remove toggle. */
 export function PlanStatus({ course }: CourseProps) {
-  const [plan, save] = usePlan(course.calendarYear);
+  const [plan, save, storageError] = usePlan(course.calendarYear);
   if (!plan) return null;
   const entry = courseEntry(plan, course.code);
   return (
@@ -55,6 +55,11 @@ export function PlanStatus({ course }: CourseProps) {
         <a className={styles.open} href="/plan">
           Open my plan
         </a>
+      )}
+      {storageError && (
+        <p role="alert" className={styles.error}>
+          {storageError}
+        </p>
       )}
     </div>
   );

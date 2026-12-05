@@ -34,3 +34,10 @@
   background: var(--cw-ink-hover);
   color: var(--cw-surface);
 }
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  max-width: 60ch;
+  font-size: 14px;
+  color: var(--cw-ink);
+}

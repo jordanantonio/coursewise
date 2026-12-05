@@ -46,6 +46,33 @@ type PlanCourse = Pick<
   "code" | "title" | "credits" | "offered" | "rule" | "prerequisiteWording" | "calendarYear"
 >;
 
+export const PLAN_FILE_READ_ERROR =
+  "Couldn't read that file. Nothing was imported, and your plan hasn't changed. Please select the file again.";
+
+/** Downloads the plan as a JSON file, deferring Blob URL revocation so Safari/Firefox don't abort. */
+export function downloadPlanFile(plan: Plan): void {
+  const url = URL.createObjectURL(new Blob([planFile(plan)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `coursewise-plan-${plan.calendarYear}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Reads and validates a selected plan file, returning a clear error if reading fails. */
+export async function readSelectedPlanFile(
+  file: Pick<File, "text">,
+  calendarYear: string,
+): Promise<ReturnType<typeof readPlanFile>> {
+  let raw: string;
+  try {
+    raw = await file.text();
+  } catch {
+    return { error: PLAN_FILE_READ_ERROR };
+  }
+  return readPlanFile(raw, calendarYear);
+}
+
 /**
  * My plan (/plan): title tile with the summary, "Needs a look" with fixes, "Degree progress", and "By term".
  * Renders only the title until the plan is read, since the plan lives only in this browser.
@@ -58,7 +85,7 @@ export function MyPlan({
   programs?: Program[];
 }) {
   const calendarYear = courses[0]?.calendarYear ?? "";
-  const [plan, save] = usePlan(calendarYear);
+  const [plan, save, storageError] = usePlan(calendarYear);
   const [importError, setImportError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const byCode = useMemo(() => new Map(courses.map((c) => [c.code, c])), [courses]);
@@ -130,11 +157,7 @@ export function MyPlan({
 
   const exportPlan = () => {
     if (!plan) return;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([planFile(plan)], { type: "application/json" }));
-    link.download = `coursewise-plan-${plan.calendarYear}.json`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadPlanFile(plan);
   };
 
   // The file is untrusted: the saved plan is replaced only once the whole file checks out.
@@ -142,7 +165,7 @@ export function MyPlan({
     const file = event.target.files?.[0];
     event.target.value = ""; // so choosing the same file again still fires a change
     if (!file) return;
-    const result = readPlanFile(await file.text(), calendarYear);
+    const result = await readSelectedPlanFile(file, calendarYear);
     if ("error" in result) return setImportError(result.error);
     setImportError("");
     save(result.plan);
@@ -156,10 +179,18 @@ export function MyPlan({
       <section className={`${styles.tile} ${styles.titleTile}`}>
         <div className={styles.titleText}>
           <h1>My plan</h1>
-          <p>{plan && summaryOf(plan)} Saved in this browser only.</p>
+          <p>
+            {plan && summaryOf(plan)}
+            {storageError ? "" : " Saved in this browser only."}
+          </p>
           <p role="status" aria-atomic="true" style={visuallyHidden}>
             {announcement.text && <span key={announcement.n}>{announcement.text}</span>}
           </p>
+          {storageError && (
+            <p role="alert" className={styles.error}>
+              {storageError}
+            </p>
+          )}
           {importError && (
             <p role="alert" className={styles.error}>
               {importError}
