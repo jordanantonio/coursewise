@@ -20,6 +20,10 @@ def test_fixture_wording_parses_to_its_rule(course):
         "SYN 101 and SYN 102 or EXM 130.",
         # Commas here may mean "and": without "one of", don't guess.
         "SYN 101, SYN 102 or EXM 130.",
+        # The last "or" may extend the "one of" list or stand apart from it.
+        "SYN 101 and one of EXM 130 or EXM 140, or consent of the Department.",
+        "EXM 130 or SYN 101 and one of SYN 102 or EXM 140.",
+        "SYN 101 or EXM 130, or SYN 102 and EXM 140.",
     ],
 )
 def test_mixed_and_or_without_grouping_is_not_guessed(wording):
@@ -136,4 +140,103 @@ EXM = {"kind": "course", "code": "EXM 130"}
     ],
 )
 def test_catalogue_wording_shapes(wording, rule):
+    assert parse_prerequisite(wording) == rule
+
+
+SYN102 = {"kind": "course", "code": "SYN 102"}
+EXM140 = {"kind": "course", "code": "EXM 140"}
+EXM_ONE_OF = {"kind": "oneOf", "of": [EXM, EXM140]}
+CONSENT_DEPT = {"kind": "manual", "text": "Consent of the department"}
+
+
+def high_school(name):
+    return {"kind": "manual", "text": f"{name} (high school)"}
+
+
+# Synthetic wording in the shapes the CMPUT, MATH and STAT pages use, written fresh.
+@pytest.mark.parametrize(
+    ("wording", "rule"),
+    [
+        (
+            "Prerequisites for each section may differ and are defined by the instructor in the course outline.",
+            {
+                "kind": "manual",
+                "text": "Prerequisites vary by section: see the course outline",
+            },
+        ),
+        ("Prerequisite or corequisite: EXM 130.", EXM | {"concurrent": True}),
+        ("Prerequisite : SYN 101.", SYN),
+        (
+            "SYN 101 and 102, or EXM 130.",
+            {"kind": "oneOf", "of": [{"kind": "all", "of": [SYN, SYN102]}, EXM]},
+        ),
+        (
+            "SYN 101, or SYN 102 and one of EXM 130 or 140.",
+            {"kind": "oneOf", "of": [SYN, {"kind": "all", "of": [SYN102, EXM_ONE_OF]}]},
+        ),
+        (
+            "SYN 101 and one of EXM 130 or 140.",
+            {"kind": "all", "of": [SYN, EXM_ONE_OF]},
+        ),
+        (
+            "SYN 101, one of EXM 130 or 140, and SYN 102.",
+            {"kind": "all", "of": [SYN, EXM_ONE_OF, SYN102]},
+        ),
+        (
+            "One of SYN 101 or 102, and either EXM 130 or EXM 140.",
+            {"kind": "all", "of": [{"kind": "oneOf", "of": [SYN, SYN102]}, EXM_ONE_OF]},
+        ),
+        (
+            "At least one of EXM 130, 140, or equivalent.",
+            {
+                "kind": "oneOf",
+                "of": [
+                    EXM,
+                    EXM140,
+                    {
+                        "kind": "manual",
+                        "text": "An equivalent course, as judged by the department",
+                    },
+                ],
+            },
+        ),
+        (
+            "One of SYN 101, E X 210 or EXM 130.",
+            {"kind": "oneOf", "of": [SYN, {"kind": "course", "code": "E X 210"}, EXM]},
+        ),
+        (
+            "SYN 101; and permission of the Department.",
+            {"kind": "all", "of": [SYN, CONSENT_DEPT]},
+        ),
+        (
+            "A 300-level SYN course and consent of the course coordinator.",
+            {
+                "kind": "all",
+                "of": [
+                    {"kind": "manual", "text": "A 300-level SYN course"},
+                    {"kind": "manual", "text": "Consent of the course coordinator"},
+                ],
+            },
+        ),
+        (
+            "Synthetics 30-1 or 30-2, or consent of Department.",
+            {
+                "kind": "oneOf",
+                "of": [
+                    high_school("Synthetics 30-1"),
+                    high_school("Synthetics 30-2"),
+                    CONSENT_DEPT,
+                ],
+            },
+        ),
+        (
+            "Pure Synthetics 30 and Synthetics 31.",
+            {
+                "kind": "all",
+                "of": [high_school("Pure Synthetics 30"), high_school("Synthetics 31")],
+            },
+        ),
+    ],
+)
+def test_more_catalogue_wording_shapes(wording, rule):
     assert parse_prerequisite(wording) == rule
