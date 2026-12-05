@@ -145,7 +145,20 @@ def import_programs(source_path: Path, out_dir: Path = DATA) -> list[dict]:
         out_dir / "programs.json",
         "program.schema.json",
         key=lambda p: (p["id"], p["calendarYear"]),
+        check=_unique_group_ids,
     )
+
+
+def _unique_group_ids(program: dict) -> list[str]:
+    seen: set[str] = set()
+    problems: list[str] = []
+    for i, group in enumerate(program["groups"]):
+        group_id = group["id"]
+        if group_id in seen:
+            problems.append(f"groups/{i}/id: duplicate group id {group_id!r}")
+        else:
+            seen.add(group_id)
+    return problems
 
 
 def import_sections(source_path: Path, out_dir: Path = DATA) -> list[dict]:
