@@ -1,0 +1,143 @@
+[
+  {
+    "code": "MTH 1010",
+    "title": "Calculus Foundations",
+    "credits": 3,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": null,
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/mth-1010",
+      "calendar": "https://calendar.example.org/2026-27/mth-1010"
+    }
+  },
+  {
+    "code": "ENG 1000",
+    "title": "Technical Communication",
+    "credits": 3,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": null,
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/eng-1000",
+      "calendar": "https://calendar.example.org/2026-27/eng-1000"
+    }
+  },
+  {
+    "code": "CSC 1100",
+    "title": "Programming Fundamentals",
+    "credits": 3,
+    "offered": ["Fall"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": null,
+    "rule": null,
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/csc-1100",
+      "calendar": "https://calendar.example.org/2026-27/csc-1100"
+    }
+  },
+  {
+    "code": "CSC 1150",
+    "title": "Programming for Engineers",
+    "credits": 3,
+    "offered": ["Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "Not open to students with credit in CSC 1100.",
+    "rule": {
+      "kind": "exclusion",
+      "codes": ["CSC 1150", "CSC 1100"]
+    },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/csc-1150",
+      "calendar": "https://calendar.example.org/2026-27/csc-1150"
+    }
+  },
+  {
+    "code": "CSC 2200",
+    "title": "Data Structures",
+    "credits": 3,
+    "offered": ["Fall", "Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "One of CSC 1100 or CSC 1150 with a grade of C or better, and MTH 1010.",
+    "rule": {
+      "kind": "all",
+      "of": [
+        {
+          "kind": "oneOf",
+          "of": [
+            {
+              "kind": "course",
+              "code": "CSC 1100",
+              "minGrade": "C"
+            },
+            {
+              "kind": "course",
+              "code": "CSC 1150",
+              "minGrade": "C"
+            }
+          ]
+        },
+        {
+          "kind": "course",
+          "code": "MTH 1010"
+        }
+      ]
+    },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/csc-2200",
+      "calendar": "https://calendar.example.org/2026-27/csc-2200"
+    }
+  },
+  {
+    "code": "CSC 2400",
+    "title": "Algorithm Design",
+    "credits": 3,
+    "offered": ["Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "CSC 2200, or permission of the program chair.",
+    "rule": {
+      "kind": "oneOf",
+      "of": [
+        {
+          "kind": "course",
+          "code": "CSC 2200"
+        },
+        {
+          "kind": "manual",
+          "text": "Permission of the program chair"
+        }
+      ]
+    },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/csc-2400",
+      "calendar": "https://calendar.example.org/2026-27/csc-2400"
+    }
+  },
+  {
+    "code": "CSC 3900",
+    "title": "Capstone Studio",
+    "credits": 6,
+    "offered": ["Winter"],
+    "calendarYear": "2026-27",
+    "prerequisiteWording": "CSC 2400 and ENG 1000.",
+    "rule": {
+      "kind": "all",
+      "of": [
+        {
+          "kind": "course",
+          "code": "CSC 2400"
+        },
+        {
+          "kind": "course",
+          "code": "ENG 1000"
+        }
+      ]
+    },
+    "officialUrls": {
+      "catalogue": "https://catalogue.example.org/courses/csc-3900",
+      "calendar": "https://calendar.example.org/2026-27/csc-3900"
+    }
+  }
+]

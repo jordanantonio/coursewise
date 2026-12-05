@@ -1,0 +1,104 @@
+[
+  {
+    "id": "csc-2200-rev-01",
+    "courseCode": "CSC 2200",
+    "instructor": "Dr. Riley Okafor",
+    "term": {
+      "season": "Fall",
+      "year": 2025
+    },
+    "ratings": {
+      "overall": 5,
+      "clarity": 4,
+      "workload": 4,
+      "assessment": 5
+    },
+    "comment": "Weekly labs build directly on lecture, and the project specs are clear.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "csc-2200-rev-02",
+    "courseCode": "CSC 2200",
+    "instructor": "Dr. Riley Okafor",
+    "term": {
+      "season": "Fall",
+      "year": 2025
+    },
+    "ratings": {
+      "overall": 4,
+      "clarity": 4,
+      "workload": 3,
+      "assessment": 4
+    },
+    "comment": null,
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "csc-2200-rev-03",
+    "courseCode": "CSC 2200",
+    "instructor": "Prof. Sam Lindqvist",
+    "term": {
+      "season": "Winter",
+      "year": 2026
+    },
+    "ratings": {
+      "overall": 3,
+      "clarity": 3,
+      "workload": 5,
+      "assessment": 3
+    },
+    "comment": "Heavy workload in the second half; start the assignments early.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "csc-2200-rev-04",
+    "courseCode": "CSC 2200",
+    "instructor": "Prof. Sam Lindqvist",
+    "term": {
+      "season": "Winter",
+      "year": 2026
+    },
+    "ratings": {
+      "overall": 4,
+      "clarity": 3,
+      "workload": 4,
+      "assessment": 4
+    },
+    "comment": null,
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "mth-1010-rev-01",
+    "courseCode": "MTH 1010",
+    "instructor": "Dr. Avery Moreau",
+    "term": {
+      "season": "Fall",
+      "year": 2025
+    },
+    "ratings": {
+      "overall": 4,
+      "clarity": 5,
+      "workload": 3,
+      "assessment": 4
+    },
+    "comment": "Practice problem sets match the quiz format closely.",
+    "moderationStatus": "approved"
+  },
+  {
+    "id": "mth-1010-rev-02",
+    "courseCode": "MTH 1010",
+    "instructor": "Dr. Avery Moreau",
+    "term": {
+      "season": "Winter",
+      "year": 2026
+    },
+    "ratings": {
+      "overall": 5,
+      "clarity": 5,
+      "workload": 2,
+      "assessment": 5
+    },
+    "comment": null,
+    "moderationStatus": "approved"
+  }
+]

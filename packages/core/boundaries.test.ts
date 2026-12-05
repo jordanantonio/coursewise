@@ -16,6 +16,9 @@ test.each([
   'export { x } from "@coursewise/ualberta";',
   'export { x } from "@coursewise/ualberta/src/index.ts";',
   'export { x } from "../../../integrations/ualberta/src/index.ts";',
+  'export { x } from "@coursewise/example-u";',
+  'export { x } from "@coursewise/example-u/fixtures/courses.json";',
+  'export { x } from "../../../integrations/example-u/fixtures/courses.json";',
 ])("core cannot import from an integration: %s", (source) => {
   const result = lint(source);
   expect(result.status).not.toBe(0);

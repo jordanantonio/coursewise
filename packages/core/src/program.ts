@@ -43,7 +43,7 @@ export interface ProgramProgress {
   groups: ProgramGroupResult[];
 }
 
-const codePattern = /^(.+?)\s+(\d{3})[A-Z]?$/;
+const codePattern = /^(.+?)\s+(\d{3,4})[A-Z]?$/;
 
 /** Subject prefix of a course code: "MA PH 251" -> "MA PH", "SYN 301" -> "SYN". */
 export function courseSubject(code: string): string | null {
