@@ -14,6 +14,9 @@ class Snapshot:
         self.root = manifest.resolve().parent
         self.edition = spec["editions"][year]
         self.year = year
+        self.transport = None
+        self.access = spec["access"]
+        self.permission = spec.get("automatedAccessPermission", "")
         self.terms = spec["reuseTerms"]
         if not self.terms.strip() or spec["access"] not in {
             "synthetic",
@@ -33,6 +36,9 @@ class Snapshot:
 
     def page(self, url):
         if url not in self.cache:
+            if self.transport and url not in self.edition["pages"]:
+                self.cache[url] = BeautifulSoup(self.transport.read(url), "html.parser")
+                return self.cache[url]
             path = (self.root / self.edition["pages"][url]).resolve()
             if not path.is_relative_to(self.root):
                 raise ValueError("Snapshot path outside inventory")
@@ -84,13 +90,15 @@ class Snapshot:
                         None,
                     )
                     title = anchor.get_text(" ", strip=True)
-                    record = dict(
-                        id=key,
-                        url=target,
-                        title=title,
-                        faculty=faculty,
-                        category=heading.get_text(" ", strip=True) if heading else None,
-                    )
+                    record = {
+                        "id": key,
+                        "url": target,
+                        "title": title,
+                        "faculty": faculty,
+                        "category": heading.get_text(" ", strip=True)
+                        if heading
+                        else None,
+                    }
                     if key in programs and programs[key] != record:
                         issues.append(f"Conflicting index entries: {key}")
                     else:
@@ -117,5 +125,7 @@ def program_types(title):
         "combined": r"combined",
     }
     return [
-        kind for kind, pattern in patterns.items() if re.search(pattern, title, re.I)
+        kind
+        for kind, pattern in patterns.items()
+        if re.search(pattern, title, re.IGNORECASE)
     ]

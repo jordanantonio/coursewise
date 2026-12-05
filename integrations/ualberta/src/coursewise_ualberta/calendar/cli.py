@@ -1,4 +1,4 @@
-"""Private snapshot ingestion. No network requests or public bundle writes."""
+"""Private calendar ingestion from local snapshots or explicitly permitted sources."""
 
 import argparse
 import json
@@ -8,12 +8,28 @@ from contextlib import closing
 from pathlib import Path
 
 from ..pipeline import INTEGRATION
+from .acquire import CalendarTransport
 from .extract import extract
 from .source import Snapshot
 from .store import approve, changes, connect, latest, revision, stage
 
 
 def run(args):
+    if args.command == "years":
+        return {"years": sorted(json.loads(args.snapshot.read_text())["editions"])}
+    if args.command == "inspect":
+        with closing(connect(args.db, True)) as db:
+            row = db.execute(
+                "SELECT candidate.* FROM inventory JOIN candidate USING(year,program_id,digest) WHERE year=? AND program_id=?",
+                (args.year, args.program),
+            ).fetchone()
+            if not row:
+                raise ValueError("No current candidate")
+            return {
+                "digest": row["digest"],
+                "extractedAt": row["extracted_at"],
+                "document": json.loads(row["document"]),
+            }
     if args.command == "import":
         with closing(connect(args.db)) as db:
             approve(db, args.year, args.program, args.digest)
@@ -26,6 +42,12 @@ def run(args):
                 json.loads(args.aliases.read_text()) if args.aliases else {},
             )
     snap = Snapshot(args.snapshot, args.year)
+    if args.live:
+        snap.transport = CalendarTransport(
+            snap, INTEGRATION / "data/calendar/cache", args.refresh
+        )
+    elif args.refresh:
+        raise ValueError("--refresh requires --live")
     programs, issues = snap.discover()
     report = {
         "year": args.year,
@@ -110,6 +132,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in (
+        "years",
+        "inspect",
         "discover",
         "scrape",
         "retry",
@@ -123,7 +147,11 @@ def main():
         cmd.add_argument(
             "--db", type=Path, default=INTEGRATION / "data/calendar/private.sqlite"
         )
-        if name == "import":
+        if name == "years":
+            cmd.add_argument("--snapshot", type=Path, required=True)
+        elif name == "inspect":
+            cmd.add_argument("--program", required=True)
+        elif name == "import":
             cmd.add_argument("--program", required=True)
             cmd.add_argument("--digest", required=True)
         elif name == "diff":
@@ -131,6 +159,14 @@ def main():
             cmd.add_argument("--aliases", type=Path)
         else:
             cmd.add_argument("--snapshot", required=True, type=Path)
+            cmd.add_argument(
+                "--live",
+                action="store_true",
+                help="Use a documented automated-access grant for missing snapshot pages",
+            )
+            cmd.add_argument(
+                "--refresh", action="store_true", help="Refresh downloaded pages"
+            )
             if name != "discover":
                 cmd.add_argument(
                     "--courses", type=Path, default=INTEGRATION / "data/courses.json"

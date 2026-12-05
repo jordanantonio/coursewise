@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 
 // The committed types must match what `pnpm --filter @coursewise/core gen:types` produces.
 test.each([
+  ["calendar-rule.schema.json", "calendar-rule.generated.ts"],
   ["course.schema.json", "course.generated.ts"],
   ["program.schema.json", "program.generated.ts"],
   ["section.schema.json", "section.generated.ts"],

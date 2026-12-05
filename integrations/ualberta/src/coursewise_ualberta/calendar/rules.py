@@ -7,6 +7,12 @@ CODE = r"[A-Z]{2,8}(?: [A-Z]{1,5})? \d{3,4}[A-Z]?"
 
 def normalize(text):
     clause = text.rstrip(".")
+    exclusion = re.fullmatch(r"(.+ courses), excluding (" + CODE + r")", clause)
+    if exclusion:
+        base = normalize(exclusion[1])
+        if base["kind"] in {"units", "cap"}:
+            base["from"]["excludeCourses"] = [exclusion[2]]
+            return base
     substitution = re.fullmatch(rf"({CODE}) may be substituted for ({CODE})", clause)
     if substitution:
         return {
@@ -33,8 +39,10 @@ def normalize(text):
     match = re.fullmatch(r"Complete at least (\d+) courses from (.+)", clause)
     if match:
         codes = match[2].split(", ")
-        if 0 < int(match[1]) <= len(set(codes)) and all(
-            re.fullmatch(CODE, c) for c in codes
+        if (
+            len(codes) == len(set(codes))
+            and 0 < int(match[1]) <= len(codes)
+            and all(re.fullmatch(CODE, c) for c in codes)
         ):
             return {
                 "kind": "count",

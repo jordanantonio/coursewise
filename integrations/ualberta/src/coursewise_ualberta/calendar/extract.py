@@ -6,6 +6,7 @@ from bs4 import Comment, NavigableString, Tag
 
 from .rules import normalize, walk
 from .source import program_types
+from .validation import validate
 
 
 def extract(snapshot, program, courses):
@@ -28,22 +29,25 @@ def extract(snapshot, program, courses):
         def emit(rule, text):
             nonlocal ordinal
             ordinal += 1
-            block = dict(
-                rule=rule,
-                text=text,
-                source=url,
-                block=ordinal,
-                headings=[title for _, title in headings],
-            )
+            block = {
+                "rule": rule,
+                "text": text,
+                "source": url,
+                "block": ordinal,
+                "headings": [title for _, title in headings],
+            }
             blocks.append(block)
 
             for node in walk(rule):
                 if node["kind"] == "manual":
                     issues.append(f"{url} block {ordinal}: {node['reason']}: {text}")
-                if node["kind"] == "course" and node["code"] not in courses:
-                    issues.append(
-                        f"{url} block {ordinal}: unknown course {node['code']}"
-                    )
+                referenced = (
+                    [node["code"]]
+                    if node["kind"] == "course"
+                    else node.get("from", {}).get("excludeCourses", [])
+                )
+                for code in set(referenced) - courses:
+                    issues.append(f"{url} block {ordinal}: unknown course {code}")
 
         def list_rule(item):
             nested = item.find(["ul", "ol"], recursive=False)
@@ -97,8 +101,8 @@ def extract(snapshot, program, courses):
                 links = list(snapshot.links(el, url))
                 if (
                     len(links) == 1
-                    and text
-                    == f"Complete all requirements in {links[0][0].get_text(' ', strip=True)}."
+                    and text.removesuffix(".").rstrip()
+                    == f"Complete all requirements in {links[0][0].get_text(' ', strip=True)}"
                 ):
                     target = links[0][1]
                     if snapshot.same_edition(target) and urlsplit(target).path.endswith(
@@ -122,13 +126,16 @@ def extract(snapshot, program, courses):
             issues.append(f"{url}: no requirement content")
 
     visit(program["url"], set())
+    if not program_types(program["title"] + " " + (program["category"] or "")):
+        issues.append("Unclassified program type")
+    issues.extend(validate(blocks))
     if not program["faculty"]:
         issues.append("Missing faculty")
-    return dict(
-        program=program,
-        types=program_types(program["title"]),
-        year=snapshot.year,
-        reuseTerms=snapshot.terms,
-        blocks=blocks,
-        issues=issues,
-    )
+    return {
+        "program": program,
+        "types": program_types(program["title"] + " " + (program["category"] or "")),
+        "year": snapshot.year,
+        "reuseTerms": snapshot.terms,
+        "blocks": blocks,
+        "issues": issues,
+    }

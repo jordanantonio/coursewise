@@ -34,9 +34,11 @@ class PoliteFetcher:
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         refresh: bool = False,
+        min_interval: float = MIN_INTERVAL,
     ):
         self.cache_dir = cache_dir
         # Refetch cached pages once per run; a failed refetch keeps the cached page.
+        self.min_interval = max(MIN_INTERVAL, min_interval)
         self.refresh = refresh
         self._refreshed: set[str] = set()
         self._http_get, self._monotonic, self._sleep = http_get, monotonic, sleep
@@ -79,12 +81,15 @@ class PoliteFetcher:
                 if error.code != 404:
                     raise  # can't read the rules: stop rather than guess
                 robots.allow_all = True
+            self.min_interval = max(
+                self.min_interval, robots.crawl_delay(USER_AGENT) or 0
+            )
             self._robots[origin] = robots
         return self._robots[origin]
 
     def _request(self, url: str) -> str:
         if self._last_request is not None:
-            wait = MIN_INTERVAL - (self._monotonic() - self._last_request)
+            wait = self.min_interval - (self._monotonic() - self._last_request)
             if wait > 0:
                 self._sleep(wait)
         try:
