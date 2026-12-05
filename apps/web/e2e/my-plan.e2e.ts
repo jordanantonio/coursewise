@@ -297,9 +297,12 @@ test("a minor alongside a major is checked separately, survives reload, and can 
     { id: "example/minor-examples", entryYear: "2026-27" },
   ]);
 
-  await minor.getByRole("button", { name: "Remove Minor in Examples" }).click();
+  const removeMinor = minor.getByRole("button", { name: "Remove Minor in Examples" });
+  await removeMinor.focus();
+  await page.keyboard.press("Enter");
   await expect(status(page)).toContainText("Removed Minor in Examples");
   await expect(minor).toHaveCount(0);
+  await expect(degree.getByRole("heading", { name: "Degree progress" })).toBeFocused();
   await expect(degree.getByLabel(/^Program/)).toHaveValue("example/bsc-synthesis");
 });
 
