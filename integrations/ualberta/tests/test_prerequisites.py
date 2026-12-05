@@ -366,3 +366,54 @@ def test_joint_approval_keeps_qualifier_and_required_course():
         "kind": "all",
         "of": [SYN, manual],
     }
+
+
+def test_default_subject_expands_leading_bare_course_numbers():
+    assert parse_prerequisite(
+        "Prerequisites: 101 or 102, and any 300-level Synthetic course.",
+        subject="SYN",
+    ) == {
+        "kind": "all",
+        "of": [
+            {"kind": "oneOf", "of": [SYN, SYN102]},
+            {"kind": "manual", "text": "Any 300-level Synthetic course"},
+        ],
+    }
+
+
+def test_parenthetical_recommendation_and_trailing_notes_are_ignored():
+    assert parse_prerequisite(
+        "Prerequisite: One of SYN 101, 102 or EXM 130. (EXM 140 recommended.)"
+    ) == {"kind": "oneOf", "of": [SYN, SYN102, EXM]}
+    assert (
+        parse_prerequisite(
+            "Prerequisite: SYN 101. Notes: (1) Credit cannot be obtained twice."
+        )
+        == SYN
+    )
+
+
+def test_either_list_or_both_conjunction():
+    assert parse_prerequisite(
+        "Prerequisites: SYN 101, and either EXM 130, 140 or both 150 and SYN 102."
+    ) == {
+        "kind": "all",
+        "of": [
+            SYN,
+            {
+                "kind": "oneOf",
+                "of": [
+                    EXM,
+                    EXM140,
+                    {"kind": "all", "of": [EXM150, SYN102]},
+                ],
+            },
+        ],
+    }
+
+
+def test_prerequisites_depend_on_subject_is_manual():
+    assert parse_prerequisite("Prerequisites depend on the subject.") == {
+        "kind": "manual",
+        "text": "Prerequisites depend on the subject",
+    }

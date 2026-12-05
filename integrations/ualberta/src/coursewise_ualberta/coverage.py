@@ -12,7 +12,14 @@ from coursewise_ualberta.prerequisites import parse_prerequisite
 
 def report(courses: list[dict], fixes: dict[str, dict]) -> str:
     worded = [c for c in courses if c["prerequisiteWording"]]
-    failed = [c for c in worded if parse_prerequisite(c["prerequisiteWording"]) is None]
+    failed = [
+        c
+        for c in worded
+        if parse_prerequisite(
+            c["prerequisiteWording"], subject=c["code"].rsplit(" ", 1)[0]
+        )
+        is None
+    ]
     unfixed = [c for c in failed if c["code"] not in fixes]
     total = len(worded)
 

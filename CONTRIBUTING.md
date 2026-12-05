@@ -63,8 +63,8 @@ After courses download successfully, the build checks for optional `ualberta/pro
 
 Upload (maintainers, about once per term):
 
-1. Run `uv run ualberta-fetch` and check the result locally with `pnpm dev`.
-2. Upload `integrations/ualberta/data/courses.json` to the bucket under the key `ualberta/courses.json`: in the dashboard (R2 > bucket > Upload, inside a `ualberta` folder), or with `pnpm dlx wrangler r2 object put <bucket>/ualberta/courses.json --file integrations/ualberta/data/courses.json --remote`.
+1. Run `uv run ualberta-fetch` (or `uv run ualberta-fetch --subjects CMPUT,MATH,STAT --follow-missing` for a closed subset), then `uv run ualberta-import catalogue-sections` (and optionally `uv run ualberta-import programs <file.csv|file.json>`), and check the result locally with `pnpm dev`.
+2. Upload `integrations/ualberta/data/courses.json` (plus optional `sections.json` and `programs.json`) to the bucket under `ualberta/`: in the dashboard (R2 > bucket > Upload, inside a `ualberta` folder), or with `pnpm dlx wrangler r2 object put <bucket>/ualberta/courses.json --file integrations/ualberta/data/courses.json --remote`.
 3. Retry the latest production deployment in the Pages project. The build log shows `Data bundle: N courses downloaded.` and the demo banner is gone.
 
 Takedown (within 48 hours of a university objection):

@@ -235,3 +235,25 @@ def test_next_import_finishes_interrupted_manifest_publication(tmp_path):
     assert len(courses) == manifest["courseCount"] == 3
     assert manifest["subjects"] == ["EXM", "SYN"]
     assert not pending.exists()
+
+
+def test_follow_missing_fetches_unloaded_prerequisite_subjects(tmp_path):
+    site = SITE | {
+        f"{SOURCE}/course/syn/201": course(
+            "SYN 201", "More Shapes", body="Prerequisite: EXM 130."
+        ),
+    }
+    fetcher = FakeFetcher(site)
+    run(
+        fetcher,
+        tmp_path,
+        today=date(2026, 9, 1),
+        subjects=["SYN"],
+        parse=lambda wording: (
+            {"kind": "course", "code": "EXM 130"} if "EXM 130" in wording else None
+        ),
+        follow_missing=True,
+    )
+    courses, manifest = read(tmp_path)
+    assert [c["code"] for c in courses] == ["EXM 130", "SYN 101", "SYN 201"]
+    assert manifest["subjects"] == ["EXM", "SYN"]

@@ -38,16 +38,29 @@ BY_SECTION = re.compile(
     r"Prerequisites for each section may differ and are defined by the instructor in the course outline",
     re.IGNORECASE,
 )
+BY_SUBJECT = re.compile(
+    r"Prerequisites depend on the (?:subject|topic)",
+    re.IGNORECASE,
+)
+RECOMMENDED_NOTE = re.compile(r"^\([^()]*\brecommended\.?\)$", re.IGNORECASE)
 ONE_OF = r"(?:(?:at least )?one of|either) "
 
 
-def parse_prerequisite(wording: str) -> Rule | None:
+def parse_prerequisite(wording: str, *, subject: str | None = None) -> Rule | None:
     """Parse official prerequisite wording into a rule, or None if any part isn't understood."""
-    sentences = re.split(r"\.\s+", wording.strip().removesuffix("."))
-    return _group("all", [_sentence(s) for s in sentences])
+    cleaned = re.split(r"\s+Notes?:\s+", wording.strip(), maxsplit=1)[0]
+    raw_sentences = re.split(r"\.\s+", cleaned.strip().removesuffix("."))
+    sentences = [
+        s
+        for s in raw_sentences
+        if s.strip() and not RECOMMENDED_NOTE.fullmatch(s.strip())
+    ]
+    if not sentences:
+        return None
+    return _group("all", [_sentence(s, subject=subject) for s in sentences])
 
 
-def _sentence(text: str) -> Rule | None:
+def _sentence(text: str, *, subject: str | None = None) -> Rule | None:
     if m := re.fullmatch(
         r"(?:Prerequisites?: )?either \(1\) (.+)", text, re.IGNORECASE
     ):
@@ -57,10 +70,13 @@ def _sentence(text: str) -> Rule | None:
         ]:
             return _group(
                 "oneOf",
-                [_requirements(_expand_shorthand(a)) for a in alternatives[::2]],
+                [
+                    _requirements(_expand_shorthand(a, default_subject=subject))
+                    for a in alternatives[::2]
+                ],
             )
     if m := COREQUISITE.fullmatch(text):
-        rest = _expand_shorthand(m.group(1))
+        rest = _expand_shorthand(m.group(1), default_subject=subject)
         if rule := _requirements(rest):
             return _concurrent(rule)
         # Coreq wording we can't parse stays a line to check by hand, not a whole unparsed course.
@@ -70,7 +86,14 @@ def _sentence(text: str) -> Rule | None:
             "kind": "manual",
             "text": "Prerequisites vary by section: see the course outline",
         }
-    text = _expand_shorthand(re.sub(r"^Prerequisites? ?:? ", "", text))
+    if BY_SUBJECT.fullmatch(text):
+        return {
+            "kind": "manual",
+            "text": "Prerequisites depend on the subject",
+        }
+    text = _expand_shorthand(
+        re.sub(r"^Prerequisites? ?:? ", "", text), default_subject=subject
+    )
     if m := EXCLUSION.fullmatch(text):
         return {"kind": "exclusion", "codes": [m.group(1), m.group(4)]}
     return _requirements(text)
@@ -104,9 +127,9 @@ def _concurrent(rule: Rule) -> Rule:
     return rule
 
 
-def _expand_shorthand(text: str) -> str:
+def _expand_shorthand(text: str, *, default_subject: str | None = None) -> str:
     """'SYN 101, 102' -> 'SYN 101, SYN 102': a bare number reuses the last subject named."""
-    subject = None
+    subject = default_subject
 
     def expand(m: re.Match) -> str:
         nonlocal subject
@@ -139,6 +162,12 @@ def _clause(text: str) -> Rule | None:
             return (
                 None  # "one of A or B, or C and D": the "and" may bind the whole list.
             )
+        # "either A, B or both C and D": "both" explicitly groups the final conjunction.
+        if both_split := re.fullmatch(
+            r"(.+) or (both (?:of )?.+)", m[1], flags=re.IGNORECASE
+        ):
+            left_alts = [_atom(alt) for alt in re.split(r",? or |, ", both_split[1])]
+            return _group("oneOf", [*left_alts, _clause(both_split[2])])
         return _group(
             "oneOf", [_atom(alt) for alt in re.split(r",? or |, ", m.group(1))]
         )

@@ -6,9 +6,23 @@ from datetime import time
 
 from bs4 import BeautifulSoup
 
-COMPONENTS = {"LECTURE": "LEC", "LAB": "LAB", "SEMINAR": "SEM", "TUTORIAL": "TUT"}
+COMPONENTS = {
+    "LECTURE": "LEC",
+    "LAB/LECTURE": "LEC",
+    "LECTURE/LAB": "LEC",
+    "LAB": "LAB",
+    "SEMINAR": "SEM",
+    "SEMINAR/LAB": "SEM",
+    "LAB/SEMINAR": "SEM",
+    "IND": "SEM",
+    "RSC": "SEM",
+    "TUTORIAL": "TUT",
+}
 DAYS = dict(
     zip("MTWRFSU", ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), strict=True)
+)
+WEEKLY_SLOT = re.compile(
+    r"\d{4}-\d\d-\d\d - \d{4}-\d\d-\d\d(?: \(([MTWRFSU]+)\) (\d\d:\d\d) - (\d\d:\d\d))?"
 )
 
 
@@ -21,21 +35,22 @@ def _meetings(cell):
     meetings = []
     for row in cell.select(".row"):
         text = " ".join(row.stripped_strings)
-        if re.fullmatch(r"\d{4}-\d\d-\d\d - \d{4}-\d\d-\d\d", text):
-            continue  # Term dates only, no published time.
-        match = re.fullmatch(
-            r"\d{4}-\d\d-\d\d - \d{4}-\d\d-\d\d \(([MTWRFSU]+)\) (\d\d:\d\d) - (\d\d:\d\d)",
-            text,
-        )
-        if not match:
-            raise ValueError("meeting cannot be represented as a weekly slot")
-        meetings.append(
-            {
-                "days": [DAYS[d] for d in match[1]],
-                "startMinutes": _minutes(match[2]),
-                "endMinutes": _minutes(match[3]),
-            }
-        )
+        pos = 0
+        while pos < len(text):
+            match = WEEKLY_SLOT.match(text, pos)
+            if not match:
+                raise ValueError("meeting cannot be represented as a weekly slot")
+            if match[1]:
+                meetings.append(
+                    {
+                        "days": [DAYS[d] for d in match[1]],
+                        "startMinutes": _minutes(match[2]),
+                        "endMinutes": _minutes(match[3]),
+                    }
+                )
+            pos = match.end()
+            while pos < len(text) and text[pos].isspace():
+                pos += 1
     if not cell.select(".row") and cell.get_text(strip=True).upper() not in ("", "TBA"):
         raise ValueError("unrecognized meeting markup")
     return meetings
@@ -70,7 +85,8 @@ def sections_from_page(course, html):
                     for link in label.select("a"):
                         link.decompose()
                     match = re.fullmatch(
-                        r"([A-Z]+) (\S+)\s+\((\d+)\)", " ".join(label.stripped_strings)
+                        r"([A-Z/]+) (\S+)\s+\((\d+)\)",
+                        " ".join(label.stripped_strings),
                     )
                     if not match or match[1] not in COMPONENTS:
                         raise ValueError("unrecognized section or component")
