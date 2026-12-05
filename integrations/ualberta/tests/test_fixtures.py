@@ -9,9 +9,18 @@ SCHEMA = json.loads((ROOT / "packages/core/schema/course.schema.json").read_text
 COURSES = json.loads((ROOT / "integrations/ualberta/fixtures/courses.json").read_text())
 validator = Draft202012Validator(SCHEMA)
 
+PROGRAM_SCHEMA = json.loads(
+    (ROOT / "packages/core/schema/program.schema.json").read_text()
+)
+PROGRAMS = json.loads(
+    (ROOT / "integrations/ualberta/fixtures/programs.json").read_text()
+)
+program_validator = Draft202012Validator(PROGRAM_SCHEMA)
+
 
 def test_schema_is_valid():
     Draft202012Validator.check_schema(SCHEMA)
+    Draft202012Validator.check_schema(PROGRAM_SCHEMA)
 
 
 @pytest.mark.parametrize("course", COURSES, ids=lambda c: c["code"])
@@ -22,3 +31,15 @@ def test_fixture_matches_course_schema(course):
 def test_schema_rejects_unknown_rule_kind():
     course = {**COURSES[0], "rule": {"kind": "maybe", "code": "SYN 101"}}
     assert not validator.is_valid(course)
+
+
+@pytest.mark.parametrize(
+    "program", PROGRAMS, ids=lambda p: f"{p['id']}@{p['calendarYear']}"
+)
+def test_fixture_matches_program_schema(program):
+    program_validator.validate(program)
+
+
+def test_program_schema_rejects_unknown_group_kind():
+    program = {**PROGRAMS[0], "groups": [{"kind": "gpa", "id": "g", "label": "GPA"}]}
+    assert not program_validator.is_valid(program)

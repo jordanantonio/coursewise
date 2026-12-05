@@ -1,0 +1,107 @@
+[
+  {
+    "id": "example/bsc-synthesis",
+    "title": "BSc in Synthesis",
+    "calendarYear": "2026-27",
+    "officialUrl": "https://calendar.example.edu/2026-27/programs/bsc-synthesis",
+    "wording": "BSc in Synthesis Requirements (24 synthetic units for the demo catalogue)",
+    "totalUnits": 24,
+    "allocation": "exclusive",
+    "groups": [
+      {
+        "kind": "all",
+        "id": "foundation",
+        "label": "Core synthesis courses",
+        "courses": ["SYN 101", "SYN 201", "SYN 202"]
+      },
+      {
+        "kind": "units",
+        "id": "examples",
+        "label": "Examples breadth",
+        "minUnits": 3,
+        "from": { "courses": ["EXM 130", "EXM 135"] }
+      },
+      {
+        "kind": "units",
+        "id": "senior-syn",
+        "label": "Senior SYN courses",
+        "minUnits": 6,
+        "from": { "subjects": ["SYN"], "minLevel": 300 }
+      },
+      {
+        "kind": "cap",
+        "id": "junior-cap",
+        "label": "Junior-level unit cap",
+        "maxUnits": 9,
+        "from": { "minLevel": 100, "maxLevel": 199 }
+      },
+      {
+        "kind": "manual",
+        "id": "standing",
+        "label": "Academic standing and residence",
+        "text": "Maintain the program GPA and residency requirements in the official calendar."
+      }
+    ]
+  },
+  {
+    "id": "example/bsc-synthesis",
+    "title": "BSc in Synthesis",
+    "calendarYear": "2025-26",
+    "officialUrl": "https://calendar.example.edu/2025-26/programs/bsc-synthesis",
+    "wording": "BSc in Synthesis Requirements (2025-26 entry year, 21 synthetic units)",
+    "totalUnits": 21,
+    "allocation": "exclusive",
+    "groups": [
+      {
+        "kind": "all",
+        "id": "foundation",
+        "label": "Core synthesis courses",
+        "courses": ["SYN 101", "SYN 201", "SYN 202"]
+      },
+      {
+        "kind": "units",
+        "id": "examples",
+        "label": "Examples breadth",
+        "minUnits": 3,
+        "from": { "courses": ["EXM 130", "EXM 135"] }
+      },
+      {
+        "kind": "units",
+        "id": "senior-syn",
+        "label": "Senior SYN courses",
+        "minUnits": 3,
+        "from": { "subjects": ["SYN"], "minLevel": 300 }
+      },
+      {
+        "kind": "manual",
+        "id": "standing",
+        "label": "Academic standing and residence",
+        "text": "Maintain the program GPA and residency requirements in the official calendar."
+      }
+    ]
+  },
+  {
+    "id": "example/minor-examples",
+    "title": "Minor in Examples",
+    "calendarYear": "2026-27",
+    "officialUrl": "https://calendar.example.edu/2026-27/programs/minor-examples",
+    "wording": "Minor in Examples Requirements (9 synthetic units, courses may overlap across groups)",
+    "totalUnits": 9,
+    "allocation": "shared",
+    "groups": [
+      {
+        "kind": "all",
+        "id": "core",
+        "label": "Examples core",
+        "courses": ["EXM 130", "EXM 135"]
+      },
+      {
+        "kind": "units",
+        "id": "applied",
+        "label": "Applied synthesis",
+        "minUnits": 3,
+        "from": { "subjects": ["SYN"], "minLevel": 200 }
+      }
+    ]
+  }
+]

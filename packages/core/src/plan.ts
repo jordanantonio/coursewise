@@ -7,15 +7,24 @@ export interface Term {
   year: number;
 }
 
+/** Selected program and entry calendar year for degree-progress checks. */
+export interface PlanProgram {
+  id: string;
+  /** e.g. "2026-27": the calendar year whose program rules apply to this student. */
+  entryYear: string;
+}
+
 /**
  * A student's plan for one calendar year, stored only in the browser.
  * Same shape as the handoff's export file, so #20 can export it as is.
  */
 export interface Plan {
   /** Bump on format changes; loading must migrate older versions. */
-  version: 1;
-  /** e.g. "2026-27": the calendar whose rules the plan is checked against. */
+  version: 2;
+  /** e.g. "2026-27": the calendar whose course rules the plan is checked against. */
   calendarYear: string;
+  /** Optional program and entry calendar year for degree progress. */
+  program?: PlanProgram;
   /** Sorted by term, one entry per term, no empty terms. */
   terms: { term: Term; status: "taken" | "planned"; courses: string[] }[];
 }
@@ -150,7 +159,16 @@ export function summarize(results: RequirementResult[]): ResultState | "none" {
   return results.reduce<ResultState>((w, r) => (rank[r.state] > rank[w] ? r.state : w), "met");
 }
 
-export const emptyPlan = (calendarYear: string): Plan => ({ version: 1, calendarYear, terms: [] });
+export const emptyPlan = (calendarYear: string): Plan => ({ version: 2, calendarYear, terms: [] });
+
+/** Sets or clears the plan's selected program and entry calendar year. */
+export function setPlanProgram(plan: Plan, program: PlanProgram | undefined): Plan {
+  if (!program) {
+    const { program: _, ...rest } = plan;
+    return rest;
+  }
+  return { ...plan, program };
+}
 
 /** The earliest term a course is in, if it's in the plan. */
 export const termOf = (plan: Plan, code: string) => courseEntry(plan, code)?.term;
@@ -276,12 +294,27 @@ export function removeCourse(plan: Plan, code: string): Plan {
   return { ...plan, terms };
 }
 
+const calendarYearPattern = /^\d{4}-\d{2}$/;
+
+function isPlanProgram(value: unknown): value is PlanProgram {
+  const program = value as PlanProgram | null;
+  return (
+    program !== null &&
+    typeof program === "object" &&
+    typeof program.id === "string" &&
+    program.id.length > 0 &&
+    typeof program.entryYear === "string" &&
+    calendarYearPattern.test(program.entryYear)
+  );
+}
+
 /** Checks a value read from storage or a file before it is used as a plan. */
 export function isPlan(value: unknown): value is Plan {
   const plan = value as Plan | null;
   return (
-    plan?.version === 1 &&
-    /^\d{4}-\d{2}$/.test(plan.calendarYear) &&
+    plan?.version === 2 &&
+    calendarYearPattern.test(plan.calendarYear) &&
+    (plan.program === undefined || isPlanProgram(plan.program)) &&
     Array.isArray(plan.terms) &&
     plan.terms.every(
       (t) =>
@@ -292,6 +325,16 @@ export function isPlan(value: unknown): value is Plan {
         t.courses.every((c) => typeof c === "string"),
     )
   );
+}
+
+/** Migrates a v0, v1, or v2 plan object to the current Plan version, or null if invalid. */
+export function migratePlan(value: unknown): Plan | null {
+  if (value === null || typeof value !== "object" || value.constructor !== Object) return null;
+  const raw = value as Record<string, unknown>;
+  // Version 0 had no `version` field; version 1 predates optional `program`.
+  const migrated: unknown =
+    raw.version === undefined || raw.version === 1 ? { ...raw, version: 2 } : raw;
+  return isPlan(migrated) ? migrated : null;
 }
 
 /** The text of an exported plan file (pretty JSON, so a student can read it). */
@@ -312,13 +355,11 @@ export function readPlanFile(
   } catch {
     file = null;
   }
-  if (typeof file?.version === "number" && file.version > 1) {
+  if (typeof file?.version === "number" && file.version > 2) {
     return { error: `This plan was saved by a newer version of Coursewise. ${unchanged}` };
   }
-  // Version 0: files from before the `version` field; otherwise the same shape as version 1.
-  const plan: unknown =
-    file?.constructor === Object && file.version === undefined ? { ...file, version: 1 } : file;
-  if (!isPlan(plan) || !followsPlanRules(plan)) {
+  const plan = migratePlan(file);
+  if (!plan || !followsPlanRules(plan)) {
     return { error: `This file isn't a Coursewise plan, or it's damaged. ${unchanged}` };
   }
   if (plan.calendarYear !== calendarYear) {

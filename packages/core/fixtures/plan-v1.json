@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "calendarYear": "2026-27",
+  "terms": [
+    { "term": { "season": "Fall", "year": 2025 }, "status": "taken", "courses": ["EXM 130"] },
+    {
+      "term": { "season": "Fall", "year": 2026 },
+      "status": "planned",
+      "courses": ["SYN 101", "SYN 201"]
+    }
+  ]
+}

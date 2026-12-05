@@ -1,9 +1,13 @@
 import courseSchema from "@coursewise/core/course.schema.json" with { type: "json" };
+import programSchema from "@coursewise/core/program.schema.json" with { type: "json" };
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { expect, test } from "vitest";
 import courses from "./fixtures/courses.json" with { type: "json" };
+import programs from "./fixtures/programs.json" with { type: "json" };
 
-const validate = new Ajv2020({ allErrors: true }).compile(courseSchema);
+const ajv = new Ajv2020({ allErrors: true });
+const validate = ajv.compile(courseSchema);
+const validateProgram = ajv.compile(programSchema);
 
 test.each(courses.map((course) => [course.code, course]))(
   "%s matches the course schema",
@@ -22,4 +26,29 @@ test.each(courses.map((course) => [course.code, course]))("%s is synthetic", (_,
 test("the schema rejects an unknown rule kind", () => {
   const course = { ...courses[0], rule: { kind: "maybe", code: "SYN 101" } };
   expect(validate(course)).toBe(false);
+});
+
+test.each(programs.map((program) => [`${program.id}@${program.calendarYear}`, program]))(
+  "%s matches the program schema",
+  (_, program) => {
+    expect(validateProgram(program), JSON.stringify(validateProgram.errors)).toBe(true);
+  },
+);
+
+test.each(programs.map((program) => [`${program.id}@${program.calendarYear}`, program]))(
+  "%s program fixture is synthetic",
+  (_, program) => {
+    expect(program.id).toMatch(/^example\//);
+    expect(new URL(program.officialUrl).hostname).toMatch(/\.example\.edu$/);
+  },
+);
+
+test("the program schema rejects an unknown group kind or empty selector", () => {
+  const badGroup = { ...programs[0], groups: [{ kind: "gpa", id: "g", label: "GPA" }] };
+  expect(validateProgram(badGroup)).toBe(false);
+  const emptySelector = {
+    ...programs[0],
+    groups: [{ kind: "units", id: "u", label: "Any", minUnits: 3, from: {} }],
+  };
+  expect(validateProgram(emptySelector)).toBe(false);
 });
