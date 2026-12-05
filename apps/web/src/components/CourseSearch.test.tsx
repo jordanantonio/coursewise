@@ -1,13 +1,14 @@
 import type { Course } from "@coursewise/core";
 import fixtures from "@coursewise/ualberta/fixtures/courses.json" with { type: "json" };
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   buildSearchUrl,
   CourseSearch,
   parseFilter,
   parseSelected,
   readSearchUrl,
+  scheduleLiveAnnouncement,
 } from "./CourseSearch.tsx";
 
 const syntheticCourses = fixtures as Course[];
@@ -100,5 +101,57 @@ describe("CourseSearch navigation URL state", () => {
     expect(parseSelected("SYN 301", syntheticCourses)).toBe("SYN 301");
     expect(parseSelected("syn-999", syntheticCourses)).toBeNull();
     expect(parseSelected("", syntheticCourses)).toBeNull();
+  });
+});
+
+describe("CourseSearch live-region announcements", () => {
+  test("clears before restoring identical labels in a later task", () => {
+    vi.useFakeTimers();
+    try {
+      const updates: string[] = [];
+      const setText = (text: string) => {
+        updates.push(text);
+      };
+
+      const cancelFirst = scheduleLiveAnnouncement("No courses match “SYN 3O1”", setText);
+      expect(updates).toEqual([""]);
+      vi.runAllTimers();
+      expect(updates).toEqual(["", "No courses match “SYN 3O1”"]);
+      cancelFirst();
+
+      const cancelSecond = scheduleLiveAnnouncement("No courses match “SYN 3O1”", setText);
+      expect(updates).toEqual(["", "No courses match “SYN 3O1”", ""]);
+      vi.runAllTimers();
+      expect(updates).toEqual(["", "No courses match “SYN 3O1”", "", "No courses match “SYN 3O1”"]);
+      cancelSecond();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("cancels a pending restore when superseded or unmounted", () => {
+    vi.useFakeTimers();
+    try {
+      const updates: string[] = [];
+      const setText = (text: string) => {
+        updates.push(text);
+      };
+
+      const cancelFirst = scheduleLiveAnnouncement("No courses match “SYN 3O1”", setText);
+      cancelFirst();
+      const cancelSecond = scheduleLiveAnnouncement("1 course matches “theory”", setText);
+      vi.runAllTimers();
+
+      expect(updates).toEqual(["", "", "1 course matches “theory”"]);
+      cancelSecond();
+
+      const cancelOnUnmount = scheduleLiveAnnouncement("8 courses", setText);
+      cancelOnUnmount();
+      vi.runAllTimers();
+
+      expect(updates).toEqual(["", "", "1 course matches “theory”", ""]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
