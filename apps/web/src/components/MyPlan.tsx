@@ -862,7 +862,7 @@ export function MyPlan({
                               )}
 
                               {notOffered && course && (
-                                <p className={styles.blockAlert} role="status">
+                                <p className={styles.blockAlert}>
                                   <img src={icons.notMet} alt="" width={14} height={14} />
                                   <span>
                                     Not offered in {term.season} (offered:{" "}
@@ -872,7 +872,7 @@ export function MyPlan({
                               )}
 
                               {prereqIssues.length > 0 && (
-                                <div className={styles.blockAlert} role="status">
+                                <div className={styles.blockAlert}>
                                   <img src={icons.notMet} alt="" width={14} height={14} />
                                   <span>
                                     {prereqIssues.map((r) => r.detail).join(" ")}
@@ -974,6 +974,7 @@ export function MyPlan({
                           save(next);
                           announce(label);
                         }}
+                        onAnnounce={announce}
                       />
                     )}
                   </article>

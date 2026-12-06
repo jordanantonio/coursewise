@@ -26,7 +26,9 @@ async function noAxeViolations(page: Page) {
 }
 
 const needsALook = (page: Page) => page.getByRole("region", { name: /^Needs a look/ });
-const byTerm = (page: Page) => page.getByRole("complementary", { name: "By term" });
+const schedules = (page: Page) => page.getByRole("region", { name: "Semester schedules" });
+const termCard = (page: Page, name: string) =>
+  schedules(page).locator("article", { has: page.getByRole("heading", { name, exact: true }) });
 const status = (page: Page) => page.getByRole("status");
 // The summary on the page, not its copy in an announcement.
 const shown = (page: Page, text: string) => page.locator("p:not([role=status])").getByText(text);
@@ -35,7 +37,7 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   page,
 }) => {
   await openPlan(page, plan);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My plan");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Schedule");
   await expect(
     shown(page, "4 courses planned. 1 isn't met yet and 1 needs a manual check."),
   ).toBeVisible();
@@ -43,7 +45,7 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   // Nothing is announced until the student does something.
   await expect(status(page)).toBeEmpty();
   await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Export plan" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
 
   const issues = needsALook(page).getByRole("listitem");
   await expect(issues).toHaveCount(2);
@@ -53,7 +55,7 @@ test("a Not met course moves to the next term it's offered and the issue clears"
     "Not met. SYN 101 is also in Fall 2026. It has to come first.",
   );
   await expect(issues.nth(1)).toContainText("SYN 399");
-  await expect(byTerm(page).getByRole("img", { name: "Not met" })).toHaveCount(1);
+  await expect(termCard(page, "Fall 2026")).toContainText("SYN 101 is also in Fall 2026.");
   await noAxeViolations(page);
 
   const move = page.getByRole("button", { name: "Move to Fall 2027: SYN 201" });
@@ -69,8 +71,8 @@ test("a Not met course moves to the next term it's offered and the issue clears"
   const heading = needsALook(page).getByRole("heading");
   await expect(heading).toBeFocused();
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Needs a look 1");
-  await expect(byTerm(page).getByRole("heading", { name: /Fall 2027/ })).toBeVisible();
-  await expect(byTerm(page).getByRole("img", { name: "Not met" })).toHaveCount(0);
+  await expect(termCard(page, "Fall 2027")).toContainText("SYN 201");
+  await expect(termCard(page, "Fall 2026")).not.toContainText("SYN 101 is also in Fall 2026.");
   await noAxeViolations(page);
 
   // Saved: still fixed after a reload.
@@ -82,7 +84,7 @@ test("a saved course missing from the catalogue needs manual review", async ({ p
   await openPlan(page, { ...plan, terms: [{ ...plan.terms[1], courses: ["SYN 999"] }] });
   await expect(needsALook(page)).toContainText("SYN 999");
   await expect(needsALook(page)).toContainText("Check yourself.");
-  await expect(byTerm(page)).toContainText("Missing from catalogue");
+  await expect(schedules(page)).toContainText("Missing from catalogue");
   await expect(page.locator('a[href="/courses/syn-999"]')).toHaveCount(0);
   await expect(shown(page, "1 course planned. 1 needs a manual check.")).toBeVisible();
 });
@@ -96,19 +98,25 @@ test("a Check yourself course links to its rule", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Open my plan" })).toHaveAttribute("href", "/plan");
 });
 
-test("By term lists each term with Done or Planned and links to adding a course", async ({
+test("Semester schedules lists each term with Done or Planned and links to browsing courses", async ({
   page,
 }) => {
   await openPlan(page, plan);
-  const panel = byTerm(page);
-  await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
-    "Fall 2025 Done",
-    "Fall 2026 Planned",
-    "Winter 2027 Planned",
-  ]);
-  await expect(panel.getByRole("link", { name: "+ Add a course" })).toHaveCount(2);
-  await expect(panel.getByRole("link", { name: /EXM 130/ })).toContainText("Done");
-  await expect(panel.getByRole("img", { name: "Check yourself" })).toHaveCount(1);
+  const fall2025 = termCard(page, "Fall 2025");
+  const fall2026 = termCard(page, "Fall 2026");
+  const winter2027 = termCard(page, "Winter 2027");
+  await expect(fall2025).toContainText("Done");
+  await expect(fall2025).toContainText("EXM 130");
+  await expect(fall2026).toContainText("Planned");
+  await expect(fall2026).toContainText("SYN 101");
+  await expect(fall2026).toContainText("SYN 201");
+  await expect(winter2027).toContainText("Planned");
+  await expect(winter2027).toContainText("SYN 202");
+  await expect(winter2027).toContainText("SYN 399");
+  await expect(schedules(page).getByRole("link", { name: "Browse courses" })).toHaveAttribute(
+    "href",
+    "/",
+  );
 });
 
 test("nothing needs a look, and an empty plan", async ({ page }) => {
@@ -121,7 +129,7 @@ test("nothing needs a look, and an empty plan", async ({ page }) => {
 
   await openPlan(page, { ...plan, terms: [] });
   await expect(page.getByText("No courses in your plan yet.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Find a course" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Browse courses" })).toHaveAttribute("href", "/");
   await noAxeViolations(page);
 });
 
@@ -139,7 +147,7 @@ async function importFile(page: Page, file: string | { name: string; buffer: Buf
 test("an exported plan imports back exactly in another browser", async ({ page, browser }) => {
   await openPlan(page, plan);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export plan" }).click();
+  await page.getByRole("button", { name: "Export" }).click();
   expect((await download).suggestedFilename()).toBe("coursewise-plan-2026-27.json");
   const file = await (await download).path();
 
@@ -199,7 +207,7 @@ test("by keyboard, a course moves to another term and a term is marked done, kee
   page,
 }) => {
   await openPlan(page, plan);
-  const terms = byTerm(page);
+  const terms = schedules(page);
   const move = terms.getByRole("combobox", { name: "Term for SYN 101" });
   await move.focus();
   // Type-ahead picks the next option starting with S; arrow keys open a popup on macOS instead.
@@ -208,9 +216,7 @@ test("by keyboard, a course moves to another term and a term is marked done, kee
     "SYN 101 moved to Spring 2027. 4 courses planned. 2 aren't met yet and 1 needs a manual check.";
   await expect(status(page)).toHaveText(moved);
   // The select re-rendered under its new term and has focus again.
-  await expect(
-    terms.locator("div", { has: page.getByRole("heading", { name: /^Spring 2027/ }) }),
-  ).toContainText("SYN 101");
+  await expect(termCard(page, "Spring 2027")).toContainText("SYN 101");
   await expect(move).toBeFocused();
 
   // The same message again is a fresh node, so it's read again.
@@ -401,11 +407,11 @@ test("when browser storage fails on save, edits stay in memory, can be exported,
   );
   await expect(page.getByText("Saved in this browser only.")).toHaveCount(0);
   await expect(shown(page, "4 courses planned. 1 needs a manual check.")).toBeVisible();
-  await expect(byTerm(page).getByRole("heading", { name: /Fall 2027/ })).toBeVisible();
+  await expect(termCard(page, "Fall 2027")).toContainText("SYN 201");
   await noAxeViolations(page);
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export plan" }).click();
+  await page.getByRole("button", { name: "Export" }).click();
   const downloaded = await download;
   const stream = await downloaded.createReadStream();
   const chunks: Buffer[] = [];

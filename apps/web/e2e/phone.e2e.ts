@@ -201,16 +201,16 @@ for (const width of [320, 375]) {
       await assertPhoneLayout(
         page,
         width,
-        page.getByRole("region", { name: /^Needs a look/ }),
-        page.getByRole("complementary", { name: "By term" }),
+        page.getByRole("region", { name: "Semester schedules" }),
+        page.getByRole("complementary", { name: "Degree progress and checks" }),
       );
     });
   });
 }
 
 async function assertPlanTitlesNotClipped(page: Page) {
-  const byTerm = page.getByRole("complementary", { name: "By term" });
-  const titles = byTerm.locator("li > a > span:nth-of-type(2)");
+  const schedules = page.getByRole("region", { name: "Semester schedules" });
+  const titles = schedules.locator("article li > div > a > span");
   await expect(titles).toHaveCount(5);
   const clipped = await titles.evaluateAll((els) =>
     els

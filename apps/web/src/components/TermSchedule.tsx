@@ -28,6 +28,7 @@ interface TermScheduleProps {
   sections: Section[];
   defaultExpanded?: boolean;
   onSavePlan: (next: Plan, label: string) => void;
+  onAnnounce?: (text: string) => void;
 }
 
 /**
@@ -42,6 +43,7 @@ export function TermSchedule({
   sections,
   defaultExpanded = false,
   onSavePlan,
+  onAnnounce,
 }: TermScheduleProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [view, setView] = useState<"Weekly grid" | "List">("Weekly grid");
@@ -111,7 +113,11 @@ export function TermSchedule({
                 type="button"
                 className={styles.btn}
                 disabled={clampedIndex === 0}
-                onClick={() => setOptionIndex(clampedIndex - 1)}
+                onClick={() => {
+                  const next = clampedIndex - 1;
+                  setOptionIndex(next);
+                  onAnnounce?.(`Showing option ${next + 1} of ${result.options.length}.`);
+                }}
               >
                 Previous
               </button>
@@ -119,7 +125,11 @@ export function TermSchedule({
                 type="button"
                 className={styles.btn}
                 disabled={clampedIndex >= result.options.length - 1}
-                onClick={() => setOptionIndex(clampedIndex + 1)}
+                onClick={() => {
+                  const next = clampedIndex + 1;
+                  setOptionIndex(next);
+                  onAnnounce?.(`Showing option ${next + 1} of ${result.options.length}.`);
+                }}
               >
                 Next
               </button>
@@ -157,6 +167,7 @@ export function TermSchedule({
                     link.download = filename;
                     link.click();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    onAnnounce?.(`Downloaded ${filename}.`);
                   }}
                 >
                   Download .ics

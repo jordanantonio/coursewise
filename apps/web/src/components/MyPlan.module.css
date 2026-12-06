@@ -91,6 +91,7 @@
   align-items: start;
 }
 .progressRail {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--cw-page-pad);
@@ -117,6 +118,9 @@
 .timelineBar {
   border: 0;
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -127,6 +131,9 @@
 }
 .timelineGroup {
   display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 6px;
 }
@@ -162,7 +169,10 @@
   margin-top: 6px;
 }
 .quickAddInput {
-  flex: 1 1 200px;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 34px;
   padding: 4px 10px;
   border-radius: 8px;
@@ -187,6 +197,7 @@
   color: var(--cw-ink);
 }
 .schedulesSection {
+  min-width: 0;
   padding: 24px 32px;
   display: flex;
   flex-direction: column;
@@ -200,9 +211,11 @@
   gap: 12px 20px;
 }
 .termBoard {
+  min-width: 0;
+  max-width: 100%;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(270px, 310px);
+  grid-auto-columns: minmax(min(270px, 100%), 310px);
   gap: 12px;
   overflow-x: auto;
   padding-bottom: 10px;
@@ -316,11 +329,13 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--cw-ink);
+  overflow-wrap: anywhere;
 }
 .blockTitle {
   font-size: 13px;
   line-height: 1.3;
   color: var(--cw-text-2);
+  overflow-wrap: anywhere;
 }
 .swapHint {
   margin: 0;
@@ -352,9 +367,12 @@
   color: var(--cw-manual-text);
 }
 .inlineFixBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   border: 0;
   background: none;
-  padding: 0;
+  padding: 2px 0;
   color: var(--cw-link);
   font: inherit;
   font-weight: 600;
@@ -611,7 +629,8 @@ button.add {
     flex-basis: 100%;
   }
   .main,
-  .side {
+  .side,
+  .schedulesSection {
     padding: 20px 16px 16px;
   }
   .side {
