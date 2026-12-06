@@ -8,7 +8,7 @@ import { courses, hasSyntheticCourses } from "../lib/courses.ts";
 
 interface Props {
   title: string;
-  current?: "courses" | "plan" | "timetable" | "roadmap" | "about";
+  current?: "courses" | "plan" | "roadmap" | "contribute" | "about";
 }
 
 const { title, current } = Astro.props;
@@ -40,11 +40,11 @@ const takedownUrl =
             {/* One flex item, so the badge stays inline-block and the current-page underline skips it. */}
             <span><PlanNavLabel client:load calendarYear={calendarYear} /></span>
           </a>
-          <a href="/timetable" aria-current={current === "timetable" ? "page" : undefined}>
-            Timetable
-          </a>
           <a href="/roadmap" aria-current={current === "roadmap" ? "page" : undefined}>
             Roadmap
+          </a>
+          <a href="/contribute" aria-current={current === "contribute" ? "page" : undefined}>
+            Contribute
           </a>
         </nav>
         <span class="calendar">
@@ -73,6 +73,9 @@ const takedownUrl =
           <a href="https://calendar.ualberta.ca/">official calendar</a> or an academic advisor.
         </span>
         <span class="footer-links">
+          <a href="/contribute" aria-current={current === "contribute" ? "page" : undefined}>
+            Contribute data
+          </a>
           <a href="/about" aria-current={current === "about" ? "page" : undefined}>
             About and privacy
           </a>

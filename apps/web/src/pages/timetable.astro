@@ -1,17 +1,31 @@
 ---
-// Timetable builder: compares conflict-free schedule options for a term's planned courses.
-import { TimetableBuilder } from "../components/TimetableBuilder.tsx";
+// Timetable is now combined directly into My plan (/plan) as per-semester schedules.
 import Page from "../layouts/Page.astro";
-import { courses } from "../lib/courses.ts";
-import { sections } from "../lib/sections.ts";
-
-const timetableCourses = courses.map(({ code, title, calendarYear }) => ({
-  code,
-  title,
-  calendarYear,
-}));
 ---
 
-<Page title="Timetable" current="timetable">
-  <TimetableBuilder client:load courses={timetableCourses} sections={sections} />
+<Page title="Schedule" current="plan">
+  <Fragment slot="title">
+    <h1>Timetable moved to Schedule</h1>
+  </Fragment>
+  <section class="redirect-tile">
+    <p>
+      Weekly class schedules are now built directly into every semester on{" "}
+      <a href="/plan">Schedule</a>.
+    </p>
+  </section>
+  <meta http-equiv="refresh" content="0;url=/plan" />
+  <script is:inline>
+    window.location.replace("/plan");
+  </script>
 </Page>
+
+<style>
+  .redirect-tile {
+    background: var(--cw-surface);
+    border-radius: var(--cw-radius-tile);
+    padding: var(--cw-tile-pad);
+  }
+  .redirect-tile p {
+    margin: 0;
+  }
+</style>
