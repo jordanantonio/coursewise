@@ -1,0 +1,19 @@
+{
+  "access": "synthetic",
+  "reuseTerms": "Coursewise authored synthetic HTML for tests only",
+  "editions": {
+    "2026-27": {
+      "undergraduateIndex": "https://calendar.example.edu/content.php?catoid=69&navoid=10",
+      "pages": {
+        "https://calendar.example.edu/content.php?catoid=69&navoid=10": "index.html",
+        "https://calendar.example.edu/content.php?catoid=69&navoid=20": "faculty.html",
+        "https://calendar.example.edu/content.php?catoid=69&navoid=30": "university.html",
+        "https://calendar.example.edu/preview_program.php?catoid=69&poid=1": "1.html",
+        "https://calendar.example.edu/preview_program.php?catoid=69&poid=2": "2.html",
+        "https://calendar.example.edu/preview_program.php?catoid=69&poid=3": "3.html",
+        "https://calendar.example.edu/preview_program.php?catoid=69&poid=4": "4.html",
+        "https://calendar.example.edu/preview_program.php?catoid=69&poid=5": "5.html"
+      }
+    }
+  }
+}

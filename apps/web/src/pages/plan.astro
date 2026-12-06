@@ -5,6 +5,7 @@ import { MyPlan } from "../components/MyPlan.tsx";
 import Page from "../layouts/Page.astro";
 import { courses } from "../lib/courses.ts";
 import { programs } from "../lib/programs.ts";
+import { sections } from "../lib/sections.ts";
 
 // Only the fields the checks and rows need are serialized into the page.
 const planCourses = courses.map(
@@ -20,6 +21,6 @@ const planCourses = courses.map(
 );
 ---
 
-<Page title="My plan" current="plan">
-  <MyPlan client:load courses={planCourses} programs={programs} />
+<Page title="Schedule" current="plan">
+  <MyPlan client:load courses={planCourses} programs={programs} sections={sections} />
 </Page>

@@ -20,21 +20,29 @@ const fallPlan = {
 
 async function openTimetable(page: Page, saved: unknown) {
   await page.goto("/timetable");
+  await expect(page).toHaveURL(/\/plan$/);
   await page.evaluate((p) => localStorage.setItem("coursewise:plan", JSON.stringify(p)), saved);
   await page.reload();
 }
+
+const termCard = (page: Page, name: string) =>
+  page
+    .getByRole("region", { name: "Semester schedules" })
+    .locator("article", { has: page.getByRole("heading", { name, exact: true }) });
 
 async function noAxeViolations(page: Page) {
   await page.waitForFunction(() => document.getAnimations().length === 0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
-test("empty plan prompts the student to add courses", async ({ page }) => {
+test("empty plan redirects /timetable to Schedule and prompts the student to browse courses", async ({
+  page,
+}) => {
   await page.goto("/timetable");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Timetable");
-  await expect(page.getByText(/No courses planned for/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Find a course" })).toHaveAttribute("href", "/");
-  await expect(page.getByRole("link", { name: "Open my plan" })).toHaveAttribute("href", "/plan");
+  await expect(page).toHaveURL(/\/plan$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Schedule");
+  await expect(page.getByText("No courses in your plan yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Browse courses" })).toHaveAttribute("href", "/");
   await noAxeViolations(page);
 });
 
@@ -43,71 +51,68 @@ test("compares conflict-free schedules, supports section pinning, and shows TBA 
 }) => {
   await openTimetable(page, fallPlan);
 
-  const schedule = page.getByRole("region", { name: "Schedule options" });
-  const choices = page.getByRole("complementary", { name: "Section choices" });
+  const fall = termCard(page, "Fall 2026");
 
-  await expect(schedule).toContainText("Option 1 of 6");
-  await expect(schedule).toContainText("Asynchronous / times TBA");
-  await expect(schedule).toContainText("SYN 399");
-  await expect(schedule.getByRole("link", { name: "SYN 101" }).first()).toHaveAttribute(
+  await expect(fall).toContainText("Option 1 of 6");
+  await expect(fall).toContainText("Asynchronous / times TBA");
+  await expect(fall).toContainText("SYN 399");
+  await expect(fall.getByRole("link", { name: "SYN 101" }).first()).toHaveAttribute(
     "href",
     "/courses/syn-101",
   );
   await noAxeViolations(page);
 
-  await schedule.getByRole("button", { name: "Next" }).click();
-  await expect(schedule).toContainText("Option 2 of 6");
+  await fall.getByRole("button", { name: "Next" }).click();
+  await expect(fall).toContainText("Option 2 of 6");
   await expect(page.getByRole("status")).toContainText("Showing option 2 of 6.");
 
-  // Pin SYN 101 LEC to A1 (MWF 10:00-10:50), which conflicts with EXM 130 LEC A1:
+  // Open section choices and pin SYN 101 LEC to A1 (MWF 10:00-10:50), which conflicts with EXM 130 LEC A1:
   // only EXM 130 A2 + 2 SYN 101 labs => 2 options.
-  await choices.getByLabel("SYN 101 LEC").selectOption("syn-101-fall-2026-lec-a1");
-  await expect(schedule).toContainText("Option 1 of 2");
+  await fall.locator("summary", { hasText: "Section choices" }).click();
+  await fall.getByLabel("SYN 101 LEC").selectOption("syn-101-fall-2026-lec-a1");
+  await expect(fall).toContainText("Option 1 of 2");
   await expect(page.getByRole("status")).toContainText("Pinned SYN 101 LEC A1.");
 
   // Pin EXM 130 LEC to A1 as well -> produces an explicit time conflict with clear reset.
-  await choices.getByLabel("EXM 130 LEC").selectOption("exm-130-fall-2026-lec-a1");
-  await expect(schedule.getByRole("alert")).toContainText("Time conflict.");
-  await expect(schedule.getByRole("alert")).toContainText(
-    "SYN 101 LEC A1 and EXM 130 LEC A1 overlap",
-  );
+  await fall.getByLabel("EXM 130 LEC").selectOption("exm-130-fall-2026-lec-a1");
+  await expect(fall.getByRole("alert")).toContainText("Time conflict.");
+  await expect(fall.getByRole("alert")).toContainText("SYN 101 LEC A1 and EXM 130 LEC A1 overlap");
   await noAxeViolations(page);
 
-  await schedule.getByRole("button", { name: "Clear pinned sections" }).click();
-  await expect(schedule).toContainText("Option 1 of 6");
+  await fall.getByRole("button", { name: "Clear pinned sections" }).click();
+  await expect(fall).toContainText("Option 1 of 6");
 });
 
 test("pinned sections are saved in the plan, survive a reload, and clear", async ({ page }) => {
   await openTimetable(page, fallPlan);
-  const schedule = page.getByRole("region", { name: "Schedule options" });
-  const choices = page.getByRole("complementary", { name: "Section choices" });
+  const fall = termCard(page, "Fall 2026");
   const saved = async () =>
     JSON.parse((await page.evaluate(() => localStorage.getItem("coursewise:plan"))) ?? "null");
 
-  await choices.getByLabel("SYN 101 LEC").selectOption("syn-101-fall-2026-lec-a1");
-  await expect(schedule).toContainText("Option 1 of 2");
+  await fall.locator("summary", { hasText: "Section choices" }).click();
+  await fall.getByLabel("SYN 101 LEC").selectOption("syn-101-fall-2026-lec-a1");
+  await expect(fall).toContainText("Option 1 of 2");
   expect((await saved()).pinnedSections).toEqual({
     "Fall 2026::SYN 101:LEC": "syn-101-fall-2026-lec-a1",
   });
 
   await page.reload();
-  await expect(choices.getByLabel("SYN 101 LEC")).toHaveValue("syn-101-fall-2026-lec-a1");
-  await expect(schedule).toContainText("Option 1 of 2");
+  await fall.locator("summary", { hasText: "Section choices" }).click();
+  await expect(fall.getByLabel("SYN 101 LEC")).toHaveValue("syn-101-fall-2026-lec-a1");
+  await expect(fall).toContainText("Option 1 of 2");
 
-  await choices.getByRole("button", { name: "Reset pins" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Cleared pinned section choices for Fall 2026.",
-  );
-  await expect(schedule).toContainText("Option 1 of 6");
-  await expect(choices.getByLabel("SYN 101 LEC")).toHaveValue("");
+  await fall.getByRole("button", { name: "Reset pins for Fall 2026" }).click();
+  await expect(page.getByRole("status")).toContainText("Cleared pinned sections for Fall 2026.");
+  await expect(fall).toContainText("Option 1 of 6");
+  await expect(fall.getByLabel("SYN 101 LEC")).toHaveValue("");
   expect(await saved()).not.toHaveProperty("pinnedSections");
 
   await page.reload();
-  await expect(schedule).toContainText("Option 1 of 6");
+  await expect(fall).toContainText("Option 1 of 6");
   await noAxeViolations(page);
 });
 
-test("switching terms surfaces unavoidable conflicts and missing section data", async ({
+test("expanding another term surfaces unavoidable conflicts and missing section data", async ({
   page,
 }) => {
   await openTimetable(page, {
@@ -122,12 +127,12 @@ test("switching terms surfaces unavoidable conflicts and missing section data", 
     ],
   });
 
-  await page.getByLabel("Term").selectOption({ label: "Winter 2027 (3 courses)" });
-  const schedule = page.getByRole("region", { name: "Schedule options" });
-  await expect(schedule).toContainText("Check yourself.");
-  await expect(schedule).toContainText("SYN 999");
-  await expect(schedule.getByRole("alert")).toContainText("Time conflict.");
-  await expect(schedule.getByRole("alert")).toContainText(
+  const winter = termCard(page, "Winter 2027");
+  await winter.getByRole("button", { name: "Show schedule" }).click();
+  await expect(winter).toContainText("Check yourself.");
+  await expect(winter).toContainText("SYN 999");
+  await expect(winter.getByRole("alert")).toContainText("Time conflict.");
+  await expect(winter.getByRole("alert")).toContainText(
     "SYN 202 LEC B1 and EXM 135 LEC B1 overlap",
   );
   await noAxeViolations(page);
@@ -139,9 +144,7 @@ for (const width of [320, 375]) {
   }) => {
     await page.setViewportSize({ width, height: 812 });
     await openTimetable(page, fallPlan);
-    await expect(page.getByRole("region", { name: "Schedule options" })).toContainText(
-      "Option 1 of 6",
-    );
+    await expect(termCard(page, "Fall 2026")).toContainText("Option 1 of 6");
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

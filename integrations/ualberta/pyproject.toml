@@ -9,6 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
+ualberta-calendar = "coursewise_ualberta.calendar.cli:main"
 ualberta-fetch = "coursewise_ualberta.pipeline:main"
 ualberta-coverage = "coursewise_ualberta.coverage:main"
 ualberta-import = "coursewise_ualberta.importers:main"

@@ -1,0 +1,55 @@
+name: Academic data contribution
+description: Submit validated degree program requirements or course/prerequisite fixes for review.
+labels: [academic-data, data-contribution]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the in-app **Contribute** studio (`/contribute`) to build, preview on your own plan, and validate records before opening this issue.
+        Per [ADR-0003](docs/adr/0003-data-policy.md), real university data is reviewed here and published to the private R2 bundle rather than committed to git history.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Contribution type
+      options:
+        - Program requirements (program.schema.json)
+        - Course / prerequisite fix (course.schema.json)
+    validations:
+      required: true
+  - type: input
+    id: calendar_year
+    attributes:
+      label: Calendar year
+      placeholder: "2026-27"
+    validations:
+      required: true
+  - type: input
+    id: official_url
+    attributes:
+      label: Official source URL
+      description: Link to the official calendar or catalogue page where reviewers can verify the rules.
+      placeholder: "https://calendar.ualberta.ca/..."
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Brief note on what you added or fixed.
+  - type: textarea
+    id: payload
+    attributes:
+      label: Validated JSON
+      description: Paste a JSON array (inside a ```json code block) matching program.schema.json or course.schema.json.
+      render: json
+    validations:
+      required: true
+  - type: checkboxes
+    id: policy
+    attributes:
+      label: Data policy checklist
+      options:
+        - label: Contains only structured factual metadata (course codes, unit thresholds, parsed rules) and official links — no copied calendar prose or personal student data.
+          required: true
+        - label: Verified against the official source URL for the stated calendar year.
+          required: true
