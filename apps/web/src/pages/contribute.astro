@@ -1,0 +1,44 @@
+---
+import { ContributeStudio } from "../components/ContributeStudio.tsx";
+import Page from "../layouts/Page.astro";
+import { courses } from "../lib/courses.ts";
+
+const editableCourses = courses.map(
+  ({ code, title, credits, offered, calendarYear, prerequisiteWording, rule, officialUrls }) => ({
+    code,
+    title,
+    credits,
+    offered,
+    calendarYear,
+    prerequisiteWording,
+    rule,
+    officialUrls,
+  }),
+);
+const defaultCalendarYear = courses[0]?.calendarYear ?? "2026-27";
+---
+
+<Page title="Contribute academic data" current="contribute">
+  <Fragment slot="title">
+    <h1>Contribute academic data</h1>
+    <p class="subtitle">
+      Import or draft degree programs and course prerequisite fixes, test them live on your plan
+      and roadmap in this browser, then submit via GitHub for review.
+    </p>
+  </Fragment>
+
+  <ContributeStudio
+    client:load
+    courses={editableCourses}
+    defaultCalendarYear={defaultCalendarYear}
+  />
+</Page>
+
+<style>
+  .subtitle {
+    margin: 8px 0 0;
+    max-width: 68ch;
+    color: var(--cw-text-2);
+    font: var(--cw-text-body);
+  }
+</style>

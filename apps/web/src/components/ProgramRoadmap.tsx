@@ -9,6 +9,7 @@ import {
   type RoadmapCourse,
 } from "@coursewise/core";
 import { useEffect, useMemo, useState } from "react";
+import { mergeCourses, mergePrograms, useLocalContributions } from "../lib/contributions.ts";
 import { calendarLabel } from "../lib/course-format.ts";
 import { usePlan } from "../lib/plan.ts";
 import styles from "./ProgramRoadmap.module.css";
@@ -65,7 +66,19 @@ function filterProgramRoadmap(roadmap: Roadmap, filter: string): Roadmap {
   return { ...roadmap, nodes, edges, layers };
 }
 
-export function ProgramRoadmap({ courses, programs }: ProgramRoadmapProps) {
+export function ProgramRoadmap({
+  courses: baseCourses,
+  programs: basePrograms,
+}: ProgramRoadmapProps) {
+  const local = useLocalContributions();
+  const courses = useMemo(
+    () => mergeCourses(baseCourses, local.courses),
+    [baseCourses, local.courses],
+  );
+  const programs = useMemo(
+    () => mergePrograms(basePrograms, local.programs),
+    [basePrograms, local.programs],
+  );
   const calendarYear = courses[0]?.calendarYear ?? "";
   const [plan, save] = usePlan(calendarYear);
 

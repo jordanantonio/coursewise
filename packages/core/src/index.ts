@@ -1,5 +1,21 @@
 export type { CalendarRule } from "./calendar-rule.generated.ts";
 export { type DegreeFacts, evaluateCalendarRule } from "./calendar-rule.ts";
+export {
+  type ContributionIssueInput,
+  extractProgramDraftFromHtml,
+  extractProgramDraftFromText,
+  extractProgramsFromPdfLines,
+  formatGitHubContributionIssue,
+  type PdfTextLine,
+  PROGRAMS_CSV_TEMPLATE,
+  parseProgramsCsv,
+  type ValidationResult,
+  validateCourseList,
+  validateCourseRecord,
+  validatePrereqRule,
+  validateProgramList,
+  validateProgramRecord,
+} from "./contribute.ts";
 export type * from "./course.generated.ts";
 export {
   addCourse,
